@@ -87,24 +87,35 @@ if scelta == "Anagrafica Volontari":
         with col_btn1:
             with st.expander("➕ Registra Nuovo Volontario", expanded=False):
                 with st.form("nuovo_volontario", clear_on_submit=True):
-                    c1, c2 = st.columns(2)
-                    nome = c1.text_input("Nome *")
-                    cognome = c2.text_input("Cognome *")
+                    st.markdown("**Credenziali e Ruolo**")
+                    c1, c2, c3 = st.columns(3)
+                    username_nuovo = c1.text_input("Nome Utente * (es. mario.rossi)")
+                    pwd_temp = c2.text_input("Password * (min. 6 car.)", type="password")
+                    ruolo_nuovo = c3.selectbox("Livello Accesso", ["volontario", "caposquadra", "admin"])
+
+                    st.markdown("**Dati Anagrafici**")
+                    c4, c5, c6 = st.columns(3)
+                    nome = c4.text_input("Nome *")
+                    cognome = c5.text_input("Cognome *")
+                    cf = c6.text_input("Codice Fiscale").upper()
+
+                    c7, c8, c9 = st.columns(3)
+                    d_nascita = c7.date_input("Data di Nascita", value=None, min_value=date(1940, 1, 1), max_value=date.today())
+                    l_nascita = c8.text_input("Luogo di Nascita")
+                    tel = c9.text_input("Telefono")
+
+                    indirizzo = st.text_input("Indirizzo di Residenza (Via, Civico, CAP, Città)")
+
+                    st.markdown("**Dati Sanitari e Operativi**")
+                    c10, c11 = st.columns([1, 2])
+                    sangue = c10.text_input("Gruppo Sanguigno (es. 0+)")
+                    allergie = c11.text_input("Allergie / Intolleranze")
+
+                    c12, c13 = st.columns(2)
+                    stato_op = c12.selectbox("Stato Attuale", ["Attivo", "Sospeso", "Inattivo"])
+                    d_ult_att = c13.date_input("Data Ultima Attività / Iscrizione", value=date.today())
                     
-                    c3, c4 = st.columns(2)
-                    username_nuovo = c3.text_input("Nome Utente * (es. mario.rossi)")
-                    pwd_temp = c4.text_input("Password * (min. 6 caratteri)", type="password")
-                    
-                    c5, c6, c7 = st.columns(3)
-                    cf = c5.text_input("Codice Fiscale").upper()
-                    tel = c6.text_input("Telefono")
-                    ruolo_nuovo = c7.selectbox("Livello Accesso", ["volontario", "caposquadra", "admin"])
-                    
-                    c8, c9 = st.columns([1, 2])
-                    sangue = c8.text_input("Gruppo Sanguigno")
-                    allergie = c9.text_input("Allergie / Intolleranze")
-                    
-                    if st.form_submit_button("Crea Account Volontario", type="primary"):
+                    if st.form_submit_button("Crea Account e Scheda Volontario", type="primary"):
                         if not (nome and cognome and username_nuovo and pwd_temp):
                             st.warning("Nome, Cognome, Nome Utente e Password sono obbligatori.")
                         elif len(pwd_temp) < 6:
@@ -117,12 +128,17 @@ if scelta == "Anagrafica Volontari":
                                     "p_nome": nome.strip(),
                                     "p_cognome": cognome.strip(),
                                     "p_cf": cf.strip(),
+                                    "p_data_nascita": str(d_nascita) if d_nascita else None,
+                                    "p_luogo_nascita": l_nascita.strip(),
+                                    "p_indirizzo": indirizzo.strip(),
                                     "p_telefono": tel.strip(),
                                     "p_ruolo": ruolo_nuovo,
                                     "p_sangue": sangue.strip(),
-                                    "p_allergie": allergie.strip()
+                                    "p_allergie": allergie.strip(),
+                                    "p_stato": stato_op,
+                                    "p_ultima_attivita": str(d_ult_att) if d_ult_att else str(date.today())
                                 }).execute()
-                                st.success(f"Account creato! Utente: {username_nuovo.strip().lower()}")
+                                st.success(f"Account creato per {nome} {cognome}!")
                                 st.rerun()
                             except Exception as e:
                                 st.error(f"Errore: {e}")
@@ -131,7 +147,7 @@ if scelta == "Anagrafica Volontari":
     attestati_data = supabase.table("attestati").select("*").order("data_scadenza").execute().data
 
     if volontari_data:
-        # Modulo di modifica rapida (Solo Admin)
+        # Modulo di modifica (Solo Admin)
         if is_admin:
             with col_btn2:
                 with st.expander("✏️ Modifica Volontario Esistente", expanded=False):
@@ -144,52 +160,100 @@ if scelta == "Anagrafica Volontari":
                         m_nome = mc1.text_input("Nome", value=v_mod.get("nome") or "")
                         m_cognome = mc2.text_input("Cognome", value=v_mod.get("cognome") or "")
                         m_cf = mc3.text_input("Codice Fiscale", value=v_mod.get("codice_fiscale") or "").upper()
-                        
+
                         mc4, mc5, mc6 = st.columns(3)
-                        m_tel = mc4.text_input("Telefono", value=v_mod.get("telefono") or "")
+                        val_dn = datetime.strptime(v_mod["data_nascita"], "%Y-%m-%d").date() if v_mod.get("data_nascita") else None
+                        m_dnascita = mc4.date_input("Data di Nascita", value=val_dn, min_value=date(1940, 1, 1), max_value=date.today())
+                        m_lnascita = mc5.text_input("Luogo di Nascita", value=v_mod.get("luogo_nascita") or "")
+                        m_tel = mc6.text_input("Telefono", value=v_mod.get("telefono") or "")
+
+                        m_indirizzo = st.text_input("Indirizzo di Residenza", value=v_mod.get("indirizzo_residenza") or "")
+
+                        mc7, mc8, mc9 = st.columns([1, 1, 2])
                         ruoli_lista = ["volontario", "caposquadra", "admin"]
                         idx_ruolo = ruoli_lista.index(v_mod.get("ruolo")) if v_mod.get("ruolo") in ruoli_lista else 0
-                        m_ruolo = mc5.selectbox("Livello Accesso", ruoli_lista, index=idx_ruolo)
-                        m_sangue = mc6.text_input("Gruppo Sanguigno", value=v_mod.get("gruppo_sanguigno") or "")
-                        
-                        m_allergie = st.text_input("Allergie / Intolleranze", value=v_mod.get("allergie_intolleranze") or "")
+                        m_ruolo = mc7.selectbox("Livello Accesso", ruoli_lista, index=idx_ruolo)
+                        m_sangue = mc8.text_input("Gruppo Sanguigno", value=v_mod.get("gruppo_sanguigno") or "")
+                        m_allergie = mc9.text_input("Allergie / Intolleranze", value=v_mod.get("allergie_intolleranze") or "")
+
+                        mc10, mc11 = st.columns(2)
+                        stati_lista = ["Attivo", "Sospeso", "Inattivo"]
+                        idx_stato = stati_lista.index(v_mod.get("stato_operativo")) if v_mod.get("stato_operativo") in stati_lista else 0
+                        m_stato = mc10.selectbox("Stato Attuale", stati_lista, index=idx_stato)
+                        val_ua = datetime.strptime(v_mod["data_ultima_attivita"], "%Y-%m-%d").date() if v_mod.get("data_ultima_attivita") else date.today()
+                        m_ult_att = mc11.date_input("Data Ultima Attività", value=val_ua)
                         
                         if st.form_submit_button("Salva Modifiche", type="primary"):
                             supabase.table("volontari").update({
                                 "nome": m_nome.strip(),
                                 "cognome": m_cognome.strip(),
                                 "codice_fiscale": m_cf.strip(),
+                                "data_nascita": str(m_dnascita) if m_dnascita else None,
+                                "luogo_nascita": m_lnascita.strip(),
+                                "indirizzo_residenza": m_indirizzo.strip(),
                                 "telefono": m_tel.strip(),
                                 "ruolo": m_ruolo,
                                 "gruppo_sanguigno": m_sangue.strip(),
-                                "allergie_intolleranze": m_allergie.strip()
+                                "allergie_intolleranze": m_allergie.strip(),
+                                "stato_operativo": m_stato,
+                                "data_ultima_attivita": str(m_ult_att) if m_ult_att else None
                             }).eq("id", v_mod["id"]).execute()
                             st.success("Dati aggiornati con successo!")
                             st.rerun()
 
-        # Tabella riepilogativa
+        # Tabella riepilogativa con calcolo automatico tempo di inattività
         righe = []
         for v in volontari_data:
-            puo_vedere_sanitari = is_caposquadra or (v["id"] == st.session_state.user.id)
+            puo_vedere_sensibili = is_caposquadra or (v["id"] == st.session_state.user.id)
+            
+            # Calcolo tempo di inattività
+            ult_att_str = v.get("data_ultima_attivita")
+            if ult_att_str:
+                gg_inatt = (date.today() - datetime.strptime(ult_att_str, "%Y-%m-%d").date()).days
+                if gg_inatt <= 0:
+                    inattivita_txt = "0 gg (Oggi)"
+                elif gg_inatt > 60:
+                    inattivita_txt = f"⚠️ {gg_inatt} gg"
+                else:
+                    inattivita_txt = f"{gg_inatt} gg"
+            else:
+                inattivita_txt = "Non rilevata"
+
+            stato_attuale = v.get("stato_operativo") or "Attivo"
+            stato_badge = f"🟢 {stato_attuale}" if stato_attuale == "Attivo" else f"🔴 {stato_attuale}"
+
             note_sanitarie = "🔒 Riservato"
-            if puo_vedere_sanitari:
+            indirizzo_vis = "🔒 Riservato"
+            cf_vis = "🔒 Riservato"
+            nascita_vis = "🔒 Riservato"
+
+            if puo_vedere_sensibili:
                 all_txt = v.get("allergie_intolleranze") or "Nessuna"
                 gr_txt = f" (Gr. {v['gruppo_sanguigno']})" if v.get("gruppo_sanguigno") else ""
                 note_sanitarie = f"{all_txt}{gr_txt}"
+                indirizzo_vis = v.get("indirizzo_residenza") or "-"
+                cf_vis = v.get("codice_fiscale") or "-"
+                dn = v.get("data_nascita") or ""
+                ln = v.get("luogo_nascita") or ""
+                nascita_vis = f"{ln} ({dn})" if (ln or dn) else "-"
                 
             righe.append({
                 "Cognome": v["cognome"],
                 "Nome": v["nome"],
-                "Nome Utente": v.get("username") or "-",
+                "Stato": stato_badge,
+                "Inattività": inattivita_txt,
                 "Ruolo": v["ruolo"].upper(),
+                "Codice Fiscale": cf_vis,
+                "Nascita": nascita_vis,
+                "Residenza": indirizzo_vis,
                 "Telefono": v.get("telefono") or "-",
-                "Allergie / Dati Sanitari": note_sanitarie
+                "Allergie / Sanitari": note_sanitarie
             })
         st.dataframe(pd.DataFrame(righe), use_container_width=True, hide_index=True)
 
         st.divider()
         st.subheader("🎓 Gestione Corsi e Attestati")
-        
+
         opzioni_vol = {f"{v['cognome']} {v['nome']}": v["id"] for v in volontari_data}
         vol_scelto_nome = st.selectbox("Seleziona un volontario per vedere o aggiungere corsi:", list(opzioni_vol.keys()))
         vol_scelto_id = opzioni_vol[vol_scelto_nome]

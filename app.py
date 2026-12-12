@@ -41,17 +41,22 @@ if st.session_state.user is None:
         st.title("🛡️ Protezione Civile")
         st.subheader("Accesso Gestionale Volontari")
         with st.form("login_form"):
-            email = st.text_input("Email")
+            nome_utente = st.text_input("Nome Utente")
             password = st.text_input("Password", type="password")
             submit = st.form_submit_button("Accedi", use_container_width=True, type="primary")
             if submit:
                 try:
-                    res = supabase.auth.sign_in_with_password({"email": email, "password": password})
+                    # Aggiunge il dominio interno se non presente
+                    login_email = nome_utente.strip().lower()
+                    if "@" not in login_email:
+                        login_email = f"{login_email}@pc.local"
+
+                    res = supabase.auth.sign_in_with_password({"email": login_email, "password": password})
                     st.session_state.user = res.user
                     st.session_state.profilo = carica_profilo(res.user.id)
                     st.rerun()
-                except Exception as e:
-                    st.error(f"Errore di accesso: {e}")
+                except Exception:
+                    st.error("Nome utente o password non validi.")
     st.stop()
 
 # --- AREA RISERVATA ---

@@ -83,51 +83,91 @@ if scelta == "Anagrafica Volontari":
     st.header("👥 Anagrafica Volontari e Attestati")
     
     if is_admin:
-        with st.expander("➕ Aggiungi Nuovo Volontario (con Account di Accesso)", expanded=False):
-            with st.form("nuovo_volontario", clear_on_submit=True):
-                c1, c2, c3 = st.columns(3)
-                nome = c1.text_input("Nome *")
-                cognome = c2.text_input("Cognome *")
-                cf = c3.text_input("Codice Fiscale").upper()
-                
-                c4, c5, c6 = st.columns(3)
-                tel = c4.text_input("Telefono")
-                mail = c5.text_input("Email di accesso *")
-                pwd_temp = c6.text_input("Password assegnata * (min. 6 caratteri)", type="password")
-                
-                c7, c8, c9 = st.columns([1, 1, 2])
-                ruolo_nuovo = c7.selectbox("Livello Accesso", ["volontario", "caposquadra", "admin"])
-                sangue = c8.text_input("Gruppo Sanguigno (es. 0+)")
-                allergie = c9.text_input("Allergie / Intolleranze")
-                
-                if st.form_submit_button("Crea Account e Scheda Volontario", type="primary"):
-                    if not (nome and cognome and mail and pwd_temp):
-                        st.warning("Nome, Cognome, Email e Password sono obbligatori per creare l'account.")
-                    elif len(pwd_temp) < 6:
-                        st.warning("La password deve avere almeno 6 caratteri.")
-                    else:
-                        try:
-                            supabase.rpc("crea_account_volontario", {
-                                "p_email": mail.strip(),
-                                "p_password": pwd_temp,
-                                "p_nome": nome.strip(),
-                                "p_cognome": cognome.strip(),
-                                "p_cf": cf.strip(),
-                                "p_telefono": tel.strip(),
-                                "p_ruolo": ruolo_nuovo,
-                                "p_sangue": sangue.strip(),
-                                "p_allergie": allergie.strip()
-                            }).execute()
-                            st.success(f"Account creato per {nome} {cognome}! Ora può accedere con {mail}.")
-                            st.rerun()
-                        except Exception as e:
-                            st.error(f"Errore creazione utente: {e}")
-
+        col_btn1, col_btn2 = st.columns(2)
+        with col_btn1:
+            with st.expander("➕ Registra Nuovo Volontario", expanded=False):
+                with st.form("nuovo_volontario", clear_on_submit=True):
+                    c1, c2 = st.columns(2)
+                    nome = c1.text_input("Nome *")
+                    cognome = c2.text_input("Cognome *")
+                    
+                    c3, c4 = st.columns(2)
+                    username_nuovo = c3.text_input("Nome Utente * (es. mario.rossi)")
+                    pwd_temp = c4.text_input("Password * (min. 6 caratteri)", type="password")
+                    
+                    c5, c6, c7 = st.columns(3)
+                    cf = c5.text_input("Codice Fiscale").upper()
+                    tel = c6.text_input("Telefono")
+                    ruolo_nuovo = c7.selectbox("Livello Accesso", ["volontario", "caposquadra", "admin"])
+                    
+                    c8, c9 = st.columns([1, 2])
+                    sangue = c8.text_input("Gruppo Sanguigno")
+                    allergie = c9.text_input("Allergie / Intolleranze")
+                    
+                    if st.form_submit_button("Crea Account Volontario", type="primary"):
+                        if not (nome and cognome and username_nuovo and pwd_temp):
+                            st.warning("Nome, Cognome, Nome Utente e Password sono obbligatori.")
+                        elif len(pwd_temp) < 6:
+                            st.warning("La password deve avere almeno 6 caratteri.")
+                        else:
+                            try:
+                                supabase.rpc("crea_account_volontario", {
+                                    "p_username": username_nuovo.strip().lower(),
+                                    "p_password": pwd_temp,
+                                    "p_nome": nome.strip(),
+                                    "p_cognome": cognome.strip(),
+                                    "p_cf": cf.strip(),
+                                    "p_telefono": tel.strip(),
+                                    "p_ruolo": ruolo_nuovo,
+                                    "p_sangue": sangue.strip(),
+                                    "p_allergie": allergie.strip()
+                                }).execute()
+                                st.success(f"Account creato! Utente: {username_nuovo.strip().lower()}")
+                                st.rerun()
+                            except Exception as e:
+                                st.error(f"Errore: {e}")
 
     volontari_data = supabase.table("volontari").select("*").order("cognome").execute().data
     attestati_data = supabase.table("attestati").select("*").order("data_scadenza").execute().data
 
     if volontari_data:
+        # Modulo di modifica rapida (Solo Admin)
+        if is_admin:
+            with col_btn2:
+                with st.expander("✏️ Modifica Volontario Esistente", expanded=False):
+                    opz_mod = {f"{v['cognome']} {v['nome']} ({v.get('username') or 'Admin'})": v for v in volontari_data}
+                    sel_mod_nome = st.selectbox("Scegli volontario da modificare:", list(opz_mod.keys()))
+                    v_mod = opz_mod[sel_mod_nome]
+                    
+                    with st.form("form_modifica_vol"):
+                        mc1, mc2, mc3 = st.columns(3)
+                        m_nome = mc1.text_input("Nome", value=v_mod.get("nome") or "")
+                        m_cognome = mc2.text_input("Cognome", value=v_mod.get("cognome") or "")
+                        m_cf = mc3.text_input("Codice Fiscale", value=v_mod.get("codice_fiscale") or "").upper()
+                        
+                        mc4, mc5, mc6 = st.columns(3)
+                        m_tel = mc4.text_input("Telefono", value=v_mod.get("telefono") or "")
+                        ruoli_lista = ["volontario", "caposquadra", "admin"]
+                        idx_ruolo = ruoli_lista.index(v_mod.get("ruolo")) if v_mod.get("ruolo") in ruoli_lista else 0
+                        m_ruolo = mc5.selectbox("Livello Accesso", ruoli_lista, index=idx_ruolo)
+                        m_sangue = mc6.text_input("Gruppo Sanguigno", value=v_mod.get("gruppo_sanguigno") or "")
+                        
+                        m_allergie = st.text_input("Allergie / Intolleranze", value=v_mod.get("allergie_intolleranze") or "")
+                        
+                        if st.form_submit_button("Salva Modifiche", type="primary"):
+                            supabase.table("volontari").update({
+                                "nome": m_nome.strip(),
+                                "cognome": m_cognome.strip(),
+                                "codice_fiscale": m_cf.strip(),
+                                "telefono": m_tel.strip(),
+                                "ruolo": m_ruolo,
+                                "gruppo_sanguigno": m_sangue.strip(),
+                                "allergie_intolleranze": m_allergie.strip()
+                            }).eq("id", v_mod["id"]).execute()
+                            st.success("Dati aggiornati con successo!")
+                            st.rerun()
+
+        # Tabella riepilogativa
         righe = []
         for v in volontari_data:
             puo_vedere_sanitari = is_caposquadra or (v["id"] == st.session_state.user.id)
@@ -140,6 +180,7 @@ if scelta == "Anagrafica Volontari":
             righe.append({
                 "Cognome": v["cognome"],
                 "Nome": v["nome"],
+                "Nome Utente": v.get("username") or "-",
                 "Ruolo": v["ruolo"].upper(),
                 "Telefono": v.get("telefono") or "-",
                 "Allergie / Dati Sanitari": note_sanitarie

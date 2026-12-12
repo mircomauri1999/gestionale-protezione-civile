@@ -80,8 +80,21 @@ with st.sidebar:
 # 1. ANAGRAFICA VOLONTARI
 # ==========================================
 if scelta == "Anagrafica Volontari":
-    st.header("👥 Anagrafica Volontari e Attestati")
+    st.header("👥 Anagrafica Volontari, Documenti e Attestati")
     
+    # Funzione di supporto per caricare le foto su Supabase Storage
+    def carica_documento_storage(file_obj, vol_id, prefisso):
+        if file_obj is None:
+            return None
+        estensione = file_obj.name.split(".")[-1].lower()
+        percorso = f"{vol_id}/{prefisso}_{int(datetime.now().timestamp())}.{estensione}"
+        supabase.storage.from_("documenti-volontari").upload(
+            path=percorso,
+            file=file_obj.getvalue(),
+            file_options={"content-type": file_obj.type, "upsert": "true"}
+        )
+        return percorso
+
     if is_admin:
         col_btn1, col_btn2 = st.columns(2)
         with col_btn1:
@@ -106,6 +119,15 @@ if scelta == "Anagrafica Volontari":
 
                     indirizzo = st.text_input("Indirizzo di Residenza (Via, Civico, CAP, Città)")
 
+                    st.markdown("**Patente e Documenti (Foto)**")
+                    cp1, cp2 = st.columns(2)
+                    cat_patente = cp1.text_input("Categoria Patente (es. B, C, DE)")
+                    scad_patente = cp2.date_input("Scadenza Patente", value=None)
+
+                    cf1, cf2 = st.columns(2)
+                    file_patente = cf1.file_uploader("Foto Patente (JPG/PNG)", type=["jpg", "jpeg", "png"])
+                    file_ci = cf2.file_uploader("Foto Carta d'Identità (JPG/PNG)", type=["jpg", "jpeg", "png"])
+
                     st.markdown("**Dati Sanitari e Operativi**")
                     c10, c11 = st.columns([1, 2])
                     sangue = c10.text_input("Gruppo Sanguigno (es. 0+)")
@@ -122,7 +144,7 @@ if scelta == "Anagrafica Volontari":
                             st.warning("La password deve avere almeno 6 caratteri.")
                         else:
                             try:
-                                supabase.rpc("crea_account_volontario", {
+                                res_id = supabase.rpc("crea_account_volontario", {
                                     "p_username": username_nuovo.strip().lower(),
                                     "p_password": pwd_temp,
                                     "p_nome": nome.strip(),
@@ -138,7 +160,19 @@ if scelta == "Anagrafica Volontari":
                                     "p_stato": stato_op,
                                     "p_ultima_attivita": str(d_ult_att) if d_ult_att else str(date.today())
                                 }).execute()
-                                st.success(f"Account creato per {nome} {cognome}!")
+                                
+                                nuovo_vol_id = res_id.data
+                                path_pat = carica_documento_storage(file_patente, nuovo_vol_id, "patente")
+                                path_ci = carica_documento_storage(file_ci, nuovo_vol_id, "ci")
+                                
+                                supabase.table("volontari").update({
+                                    "categoria_patente": cat_patente.strip().upper(),
+                                    "scadenza_patente": str(scad_patente) if scad_patente else None,
+                                    "foto_patente_path": path_pat,
+                                    "foto_ci_path": path_ci
+                                }).eq("id", nuovo_vol_id).execute()
+
+                                st.success(f"Account e documenti salvati per {nome} {cognome}!")
                                 st.rerun()
                             except Exception as e:
                                 st.error(f"Errore: {e}")
@@ -147,12 +181,11 @@ if scelta == "Anagrafica Volontari":
     attestati_data = supabase.table("attestati").select("*").order("data_scadenza").execute().data
 
     if volontari_data:
-        # Modulo di modifica (Solo Admin)
         if is_admin:
             with col_btn2:
-                with st.expander("✏️ Modifica Volontario Esistente", expanded=False):
+                with st.expander("✏️ Modifica o Elimina Volontario", expanded=False):
                     opz_mod = {f"{v['cognome']} {v['nome']} ({v.get('username') or 'Admin'})": v for v in volontari_data}
-                    sel_mod_nome = st.selectbox("Scegli volontario da modificare:", list(opz_mod.keys()))
+                    sel_mod_nome = st.selectbox("Scegli volontario:", list(opz_mod.keys()))
                     v_mod = opz_mod[sel_mod_nome]
                     
                     with st.form("form_modifica_vol"):
@@ -169,6 +202,15 @@ if scelta == "Anagrafica Volontari":
 
                         m_indirizzo = st.text_input("Indirizzo di Residenza", value=v_mod.get("indirizzo_residenza") or "")
 
+                        mcp1, mcp2 = st.columns(2)
+                        m_cat_pat = mcp1.text_input("Categoria Patente", value=v_mod.get("categoria_patente") or "")
+                        val_sp = datetime.strptime(v_mod["scadenza_patente"], "%Y-%m-%d").date() if v_mod.get("scadenza_patente") else None
+                        m_scad_pat = mcp2.date_input("Scadenza Patente", value=val_sp)
+
+                        mcf1, mcf2 = st.columns(2)
+                        m_file_pat = mcf1.file_uploader("Aggiorna Foto Patente (opzionale)", type=["jpg", "jpeg", "png"], key="mod_pat")
+                        m_file_ci = mcf2.file_uploader("Aggiorna Foto Carta d'Identità (opzionale)", type=["jpg", "jpeg", "png"], key="mod_ci")
+
                         mc7, mc8, mc9 = st.columns([1, 1, 2])
                         ruoli_lista = ["volontario", "caposquadra", "admin"]
                         idx_ruolo = ruoli_lista.index(v_mod.get("ruolo")) if v_mod.get("ruolo") in ruoli_lista else 0
@@ -184,7 +226,7 @@ if scelta == "Anagrafica Volontari":
                         m_ult_att = mc11.date_input("Data Ultima Attività", value=val_ua)
                         
                         if st.form_submit_button("Salva Modifiche", type="primary"):
-                            supabase.table("volontari").update({
+                            aggiornamenti = {
                                 "nome": m_nome.strip(),
                                 "cognome": m_cognome.strip(),
                                 "codice_fiscale": m_cf.strip(),
@@ -192,35 +234,52 @@ if scelta == "Anagrafica Volontari":
                                 "luogo_nascita": m_lnascita.strip(),
                                 "indirizzo_residenza": m_indirizzo.strip(),
                                 "telefono": m_tel.strip(),
+                                "categoria_patente": m_cat_pat.strip().upper(),
+                                "scadenza_patente": str(m_scad_pat) if m_scad_pat else None,
                                 "ruolo": m_ruolo,
                                 "gruppo_sanguigno": m_sangue.strip(),
                                 "allergie_intolleranze": m_allergie.strip(),
                                 "stato_operativo": m_stato,
                                 "data_ultima_attivita": str(m_ult_att) if m_ult_att else None
-                            }).eq("id", v_mod["id"]).execute()
-                            st.success("Dati aggiornati con successo!")
+                            }
+                            if m_file_pat:
+                                aggiornamenti["foto_patente_path"] = carica_documento_storage(m_file_pat, v_mod["id"], "patente")
+                            if m_file_ci:
+                                aggiornamenti["foto_ci_path"] = carica_documento_storage(m_file_ci, v_mod["id"], "ci")
+
+                            supabase.table("volontari").update(aggiornamenti).eq("id", v_mod["id"]).execute()
+                            st.success("Scheda aggiornata!")
                             st.rerun()
 
-        # Tabella riepilogativa con calcolo automatico tempo di inattività
+                    if v_mod["id"] != st.session_state.user.id:
+                        st.divider()
+                        st.markdown("⚠️ **Zona Pericolosa**")
+                        conferma_del = st.checkbox(f"Confermo di voler eliminare definitivamente {v_mod['nome']} {v_mod['cognome']} e il suo account", key="chk_del_vol")
+                        if st.button("🗑️ Elimina Volontario Definitivamente", disabled=not conferma_del):
+                            try:
+                                supabase.rpc("elimina_volontario_completo", {"p_volontario_id": v_mod["id"]}).execute()
+                                st.success("Volontario eliminato dal sistema.")
+                                st.rerun()
+                            except Exception as e:
+                                st.error(f"Errore eliminazione: {e}")
+
         righe = []
         for v in volontari_data:
             puo_vedere_sensibili = is_caposquadra or (v["id"] == st.session_state.user.id)
-            
-            # Calcolo tempo di inattività
+
             ult_att_str = v.get("data_ultima_attivita")
             if ult_att_str:
                 gg_inatt = (date.today() - datetime.strptime(ult_att_str, "%Y-%m-%d").date()).days
-                if gg_inatt <= 0:
-                    inattivita_txt = "0 gg (Oggi)"
-                elif gg_inatt > 60:
-                    inattivita_txt = f"⚠️ {gg_inatt} gg"
-                else:
-                    inattivita_txt = f"{gg_inatt} gg"
+                inattivita_txt = "0 gg (Oggi)" if gg_inatt <= 0 else (f"⚠️ {gg_inatt} gg" if gg_inatt > 60 else f"{gg_inatt} gg")
             else:
                 inattivita_txt = "Non rilevata"
 
             stato_attuale = v.get("stato_operativo") or "Attivo"
             stato_badge = f"🟢 {stato_attuale}" if stato_attuale == "Attivo" else f"🔴 {stato_attuale}"
+
+            pat_cat = v.get("categoria_patente") or "-"
+            pat_scad = calcola_stato_scadenza(v.get("scadenza_patente")) if v.get("scadenza_patente") else ""
+            patente_txt = f"{pat_cat} ({pat_scad})" if pat_scad else pat_cat
 
             note_sanitarie = "🔒 Riservato"
             indirizzo_vis = "🔒 Riservato"
@@ -236,13 +295,14 @@ if scelta == "Anagrafica Volontari":
                 dn = v.get("data_nascita") or ""
                 ln = v.get("luogo_nascita") or ""
                 nascita_vis = f"{ln} ({dn})" if (ln or dn) else "-"
-                
+
             righe.append({
                 "Cognome": v["cognome"],
                 "Nome": v["nome"],
                 "Stato": stato_badge,
                 "Inattività": inattivita_txt,
                 "Ruolo": v["ruolo"].upper(),
+                "Patente": patente_txt,
                 "Codice Fiscale": cf_vis,
                 "Nascita": nascita_vis,
                 "Residenza": indirizzo_vis,
@@ -252,12 +312,29 @@ if scelta == "Anagrafica Volontari":
         st.dataframe(pd.DataFrame(righe), use_container_width=True, hide_index=True)
 
         st.divider()
-        st.subheader("🎓 Gestione Corsi e Attestati")
 
-        opzioni_vol = {f"{v['cognome']} {v['nome']}": v["id"] for v in volontari_data}
-        vol_scelto_nome = st.selectbox("Seleziona un volontario per vedere o aggiungere corsi:", list(opzioni_vol.keys()))
-        vol_scelto_id = opzioni_vol[vol_scelto_nome]
+        opzioni_vol = {f"{v['cognome']} {v['nome']}": v for v in volontari_data}
+        vol_scelto_nome = st.selectbox("Seleziona un volontario per visualizzare Documenti (Foto) e Corsi:", list(opzioni_vol.keys()))
+        vol_scelto = opzioni_vol[vol_scelto_nome]
+        vol_scelto_id = vol_scelto["id"]
 
+        if is_caposquadra or (vol_scelto_id == st.session_state.user.id):
+            st.subheader(f"🪪 Documenti Allegati di {vol_scelto_nome}")
+            cdoc1, cdoc2 = st.columns(2)
+            with cdoc1:
+                if vol_scelto.get("foto_patente_path"):
+                    signed_pat = supabase.storage.from_("documenti-volontari").create_signed_url(vol_scelto["foto_patente_path"], 60)
+                    st.image(signed_pat["signedURL"], caption=f"Patente ({vol_scelto.get('categoria_patente') or 'N/D'})", use_container_width=True)
+                else:
+                    st.info("Nessuna foto patente caricata.")
+            with cdoc2:
+                if vol_scelto.get("foto_ci_path"):
+                    signed_ci = supabase.storage.from_("documenti-volontari").create_signed_url(vol_scelto["foto_ci_path"], 60)
+                    st.image(signed_ci["signedURL"], caption="Carta d'Identità", use_container_width=True)
+                else:
+                    st.info("Nessuna foto Carta d'Identità caricata.")
+
+        st.subheader(f"🎓 Corsi e Attestati di {vol_scelto_nome}")
         if is_admin:
             with st.form("nuovo_corso", clear_on_submit=True):
                 cc1, cc2, cc3, cc4 = st.columns([2, 1, 1, 1])

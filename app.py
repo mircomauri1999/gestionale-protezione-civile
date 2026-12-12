@@ -83,7 +83,7 @@ if scelta == "Anagrafica Volontari":
     st.header("👥 Anagrafica Volontari e Attestati")
     
     if is_admin:
-        with st.expander("➕ Aggiungi Nuovo Volontario", expanded=False):
+        with st.expander("➕ Aggiungi Nuovo Volontario (con Account di Accesso)", expanded=False):
             with st.form("nuovo_volontario", clear_on_submit=True):
                 c1, c2, c3 = st.columns(3)
                 nome = c1.text_input("Nome *")
@@ -92,24 +92,37 @@ if scelta == "Anagrafica Volontari":
                 
                 c4, c5, c6 = st.columns(3)
                 tel = c4.text_input("Telefono")
-                mail = c5.text_input("Email")
-                ruolo_nuovo = c6.selectbox("Livello Accesso", ["volontario", "caposquadra", "admin"])
+                mail = c5.text_input("Email di accesso *")
+                pwd_temp = c6.text_input("Password assegnata * (min. 6 caratteri)", type="password")
                 
-                c7, c8 = st.columns([1, 2])
-                sangue = c7.text_input("Gruppo Sanguigno (es. 0+)")
-                allergie = c8.text_input("Allergie / Intolleranze")
+                c7, c8, c9 = st.columns([1, 1, 2])
+                ruolo_nuovo = c7.selectbox("Livello Accesso", ["volontario", "caposquadra", "admin"])
+                sangue = c8.text_input("Gruppo Sanguigno (es. 0+)")
+                allergie = c9.text_input("Allergie / Intolleranze")
                 
-                if st.form_submit_button("Salva Scheda Volontario", type="primary"):
-                    if nome and cognome:
-                        supabase.table("volontari").insert({
-                            "nome": nome, "cognome": cognome, "codice_fiscale": cf,
-                            "telefono": tel, "email": mail, "ruolo": ruolo_nuovo,
-                            "gruppo_sanguigno": sangue, "allergie_intolleranze": allergie
-                        }).execute()
-                        st.success(f"Volontario {nome} {cognome} salvato!")
-                        st.rerun()
+                if st.form_submit_button("Crea Account e Scheda Volontario", type="primary"):
+                    if not (nome and cognome and mail and pwd_temp):
+                        st.warning("Nome, Cognome, Email e Password sono obbligatori per creare l'account.")
+                    elif len(pwd_temp) < 6:
+                        st.warning("La password deve avere almeno 6 caratteri.")
                     else:
-                        st.warning("Nome e Cognome sono obbligatori.")
+                        try:
+                            supabase.rpc("crea_account_volontario", {
+                                "p_email": mail.strip(),
+                                "p_password": pwd_temp,
+                                "p_nome": nome.strip(),
+                                "p_cognome": cognome.strip(),
+                                "p_cf": cf.strip(),
+                                "p_telefono": tel.strip(),
+                                "p_ruolo": ruolo_nuovo,
+                                "p_sangue": sangue.strip(),
+                                "p_allergie": allergie.strip()
+                            }).execute()
+                            st.success(f"Account creato per {nome} {cognome}! Ora può accedere con {mail}.")
+                            st.rerun()
+                        except Exception as e:
+                            st.error(f"Errore creazione utente: {e}")
+
 
     volontari_data = supabase.table("volontari").select("*").order("cognome").execute().data
     attestati_data = supabase.table("attestati").select("*").order("data_scadenza").execute().data

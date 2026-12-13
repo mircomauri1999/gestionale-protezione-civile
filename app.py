@@ -1254,17 +1254,9 @@ elif scelta == "Calendario Eventi":
     if "cal_anno" not in st.session_state:
         st.session_state.cal_anno = date.today().year
 
-    nav1, nav2, nav3, nav4, nav5 = st.columns([0.8, 2.2, 1.3, 0.8, 1])
-
-    if nav1.button("◀", help="Mese precedente", use_container_width=True):
-        if st.session_state.cal_mese == 1:
-            st.session_state.cal_mese = 12
-            st.session_state.cal_anno -= 1
-        else:
-            st.session_state.cal_mese -= 1
-        st.rerun()
-
-    mese_sel = nav2.selectbox(
+    # Riga 1: Selettori Mese e Anno (comodi su mobile)
+    sel1, sel2 = st.columns([2, 1])
+    mese_sel = sel1.selectbox(
         "Mese",
         mesi_italiano,
         index=st.session_state.cal_mese - 1,
@@ -1274,7 +1266,7 @@ elif scelta == "Calendario Eventi":
         st.session_state.cal_mese = mesi_italiano.index(mese_sel) + 1
         st.rerun()
 
-    anno_sel = nav3.number_input(
+    anno_sel = sel2.number_input(
         "Anno",
         min_value=2024,
         max_value=2035,
@@ -1286,7 +1278,22 @@ elif scelta == "Calendario Eventi":
         st.session_state.cal_anno = anno_sel
         st.rerun()
 
-    if nav4.button("▶", help="Mese successivo", use_container_width=True):
+    # Riga 2: Frecce Indietro / Oggi / Avanti
+    b_prev, b_oggi, b_next = st.columns(3)
+    if b_prev.button("◀ Prec.", use_container_width=True):
+        if st.session_state.cal_mese == 1:
+            st.session_state.cal_mese = 12
+            st.session_state.cal_anno -= 1
+        else:
+            st.session_state.cal_mese -= 1
+        st.rerun()
+
+    if b_oggi.button("Oggi", use_container_width=True):
+        st.session_state.cal_mese = date.today().month
+        st.session_state.cal_anno = date.today().year
+        st.rerun()
+
+    if b_next.button("Succ. ▶", use_container_width=True):
         if st.session_state.cal_mese == 12:
             st.session_state.cal_mese = 1
             st.session_state.cal_anno += 1
@@ -1294,59 +1301,95 @@ elif scelta == "Calendario Eventi":
             st.session_state.cal_mese += 1
         st.rerun()
 
-    if nav5.button("Oggi", use_container_width=True):
-        st.session_state.cal_mese = date.today().month
-        st.session_state.cal_anno = date.today().year
-        st.rerun()
-
     mese_cal_num = st.session_state.cal_mese
     anno_cal_num = st.session_state.cal_anno
     mese_cal_nome = mesi_italiano[mese_cal_num - 1]
 
-
     st.subheader(f"🗓️ {mese_cal_nome} {anno_cal_num}")
-    st.caption("Legenda: 🔴 Emergenza | 🟡 Missione Programmata | 🔵 Evento / Esercitazione / Riunione")
+    st.caption("🔴 Emergenza • 🟡 Programmata • 🔵 Evento")
 
+    # Costruisce la griglia CSS responsive (perfetta su telefono e PC)
     giorni_sett = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"]
-    cols_header = st.columns(7)
-    for idx_g, g_nome in enumerate(giorni_sett):
-        cols_header[idx_g].markdown(f"<div style='text-align:center; font-weight:bold; background:#1e293b; color:white; padding:6px; border-radius:6px;'>{g_nome}</div>", unsafe_allow_html=True)
+    html_grid = """
+    <style>
+    .cal-grid {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 4px;
+        margin-bottom: 12px;
+    }
+    .cal-head {
+        text-align: center;
+        font-weight: bold;
+        background: #1e293b;
+        color: white;
+        padding: 6px 2px;
+        border-radius: 6px;
+        font-size: 0.78rem;
+    }
+    .cal-cell {
+        min-height: 54px;
+        background: white;
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
+        padding: 4px 2px;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+    }
+    .cal-empty {
+        min-height: 54px;
+        background: #f1f5f9;
+        border-radius: 6px;
+    }
+    .cal-today {
+        border: 2px solid #2563eb;
+        background: #eff6ff;
+    }
+    .cal-num {
+        font-weight: bold;
+        font-size: 0.85rem;
+        color: #0f172a;
+    }
+    .cal-dots {
+        font-size: 0.7rem;
+        line-height: 1.1;
+        word-break: break-all;
+    }
+    </style>
+    <div class="cal-grid">
+    """
+
+    for g_nome in giorni_sett:
+        html_grid += f'<div class="cal-head">{g_nome}</div>'
 
     cal_matrix = calendar.monthcalendar(anno_cal_num, mese_cal_num)
     oggi = date.today()
 
     for settimana in cal_matrix:
-        cols_days = st.columns(7)
-        for idx_col, giorno_num in enumerate(settimana):
-            with cols_days[idx_col]:
-                if giorno_num == 0:
-                    st.markdown("<div style='min-height:95px; background:#f8fafc; border-radius:6px;'></div>", unsafe_allow_html=True)
-                else:
-                    data_cella = date(anno_cal_num, mese_cal_num, giorno_num)
-                    is_oggi = (data_cella == oggi)
-                    bordo = "2px solid #2563eb" if is_oggi else "1px solid #cbd5e1"
-                    sfondo = "#eff6ff" if is_oggi else "white"
+        for giorno_num in settimana:
+            if giorno_num == 0:
+                html_grid += '<div class="cal-empty"></div>'
+            else:
+                data_cella = date(anno_cal_num, mese_cal_num, giorno_num)
+                classe_oggi = " cal-today" if data_cella == oggi else ""
+                pallini = ""
+                for ev in eventi_cal:
+                    d_ini = datetime.strptime(ev["data_inizio"][:10], "%Y-%m-%d").date()
+                    d_fin = datetime.strptime((ev.get("data_fine") or ev["data_inizio"])[:10], "%Y-%m-%d").date()
+                    if d_ini <= data_cella <= d_fin:
+                        cat = ev.get("categoria_missione") or "Evento"
+                        pallini += "🔴" if cat == "Istantanea" else ("🟡" if cat == "Programmata" else "🔵")
 
-                    badge_eventi_html = ""
-                    for ev in eventi_cal:
-                        d_ini = datetime.strptime(ev["data_inizio"][:10], "%Y-%m-%d").date()
-                        d_fin = datetime.strptime((ev.get("data_fine") or ev["data_inizio"])[:10], "%Y-%m-%d").date()
-                        if d_ini <= data_cella <= d_fin:
-                            cat = ev.get("categoria_missione") or "Evento"
-                            colore_pill = "#fee2e2; color:#991b1b" if cat == "Istantanea" else ("#fef3c7; color:#92400e" if cat == "Programmata" else "#dbeafe; color:#1e40af")
-                            pallino = "🔴" if cat == "Istantanea" else ("🟡" if cat == "Programmata" else "🔵")
-                            titolo_breve = ev["titolo"][:16] + ("…" if len(ev["titolo"]) > 16 else "")
-                            badge_eventi_html += f"<div style='background:{colore_pill}; font-size:0.72rem; padding:2px 4px; border-radius:4px; margin-top:3px; line-height:1.15;'>{pallino} {titolo_breve}</div>"
+                html_grid += f'<div class="cal-cell{classe_oggi}"><div class="cal-num">{giorno_num}</div><div class="cal-dots">{pallini}</div></div>'
 
-                    st.markdown(
-                        f"<div style='min-height:95px; background:{sfondo}; border:{bordo}; border-radius:6px; padding:5px; margin-bottom:6px;'>"
-                        f"<div style='font-weight:bold; font-size:0.85rem; color:#0f172a;'>{giorno_num} {'(Oggi)' if is_oggi else ''}</div>"
-                        f"{badge_eventi_html}"
-                        f"</div>",
-                        unsafe_allow_html=True
-                    )
+    html_grid += "</div>"
+    st.markdown(html_grid, unsafe_allow_html=True)
 
     st.divider()
+
     st.subheader(f"📋 Dettagli e Adesioni — {mese_cal_nome} {anno_cal_num}")
 
     primo_giorno_mese = date(anno_cal_num, mese_cal_num, 1)

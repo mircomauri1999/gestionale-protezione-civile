@@ -55,7 +55,6 @@ def mostra_mascotte_assistente(sezione, ruolo_utente, nome_utente="Volontario", 
             ]
         }
     }
-
     dati_sez = faq_per_sezione.get(sezione, {
         "intro": f"Bau {nome_utente}! Cliccami se ti serve aiuto.",
         "domande": [("📖 Come mi muovo nell'app?", "Tocca '📖 MENU' in alto a sinistra per cambiare sezione.")]
@@ -101,18 +100,53 @@ def mostra_mascotte_assistente(sezione, ruolo_utente, nome_utente="Volontario", 
       `;
 
       const avatarContainer = doc.createElement('div');
-      avatarContainer.style.cssText = 'position:relative; width:86px; height:86px; pointer-events:auto; cursor:pointer; touch-action:none;';
+      avatarContainer.style.cssText = 'position:relative; width:88px; height:88px; pointer-events:auto; cursor:pointer; touch-action:none; transition: transform 0.2s;';
 
       const badge = doc.createElement('div');
       badge.innerText = '?';
-      badge.style.cssText = 'position:absolute; top:2px; right:2px; background:#facc15; color:#1e3a8a; font-weight:bold; font-size:0.75rem; width:20px; height:20px; border-radius:50%; display:flex; align-items:center; justify-content:center; border:2px solid #1e3a8a; box-shadow:0 2px 4px rgba(0,0,0,0.2);';
+      badge.style.cssText = 'position:absolute; top:0px; right:0px; background:#facc15; color:#1e3a8a; font-weight:bold; font-size:0.8rem; width:22px; height:22px; border-radius:50%; display:flex; align-items:center; justify-content:center; border:2px solid #1e3a8a; box-shadow:0 2px 4px rgba(0,0,0,0.25); z-index:2;';
+      const cappelloSvg = isNatale
+        ? `<path d="M32 34 C32 12, 68 12, 72 34 Z" fill="#dc2626" stroke="#991b1b" stroke-width="2"/>
+           <circle cx="74" cy="28" r="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+           <rect x="28" y="30" width="44" height="8" rx="4" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>`
+        : `<path d="M30 34 C30 16, 70 16, 70 34 Z" fill="#1e3a8a" stroke="#0f172a" stroke-width="2"/>
+           <rect x="26" y="31" width="48" height="5" rx="2.5" fill="#facc15" stroke="#1e3a8a" stroke-width="1.5"/>`;
 
-      const canvas = doc.createElement('canvas');
-      canvas.width = 172;
-      canvas.height = 172;
-      canvas.style.cssText = 'width:86px; height:86px; filter:drop-shadow(0 6px 10px rgba(15,23,42,0.35));';
+      const dogBox = doc.createElement('div');
+      dogBox.style.cssText = 'width:88px; height:88px; filter:drop-shadow(0 5px 8px rgba(15,23,42,0.3));';
+      dogBox.innerHTML = `
+        <svg viewBox="0 0 100 100" width="88" height="88" xmlns="http://w3.org">
+          <style>
+            @keyframes wag {{ 0%, 100% {{ transform: rotate(-12deg); }} 50% {{ transform: rotate(18deg); }} }}
+            @keyframes floatDog {{ 0%, 100% {{ transform: translateY(0px); }} 50% {{ transform: translateY(-4px); }} }}
+            .tail {{ transform-origin: 72px 72px; animation: wag 0.45s ease-in-out infinite; }}
+            .dog-body {{ animation: floatDog 2.2s ease-in-out infinite; }}
+          </style>
+          <circle cx="50" cy="52" r="44" fill="#eff6ff" stroke="#1e3a8a" stroke-width="3"/>
+          <g class="dog-body">
+            <path class="tail" d="M70 72 Q86 60 82 48" stroke="#d97706" stroke-width="7" stroke-linecap="round" fill="none"/>
+            <path d="M26 88 C26 66, 74 66, 74 88 Z" fill="#facc15" stroke="#1e3a8a" stroke-width="2.5"/>
+            <rect x="35" y="72" width="6" height="16" fill="#1e3a8a"/>
+            <rect x="59" y="72" width="6" height="16" fill="#1e3a8a"/>
+            <rect x="34" y="61" width="32" height="7" rx="3.5" fill="#1e3a8a"/>
+            <circle cx="50" cy="69" r="4.5" fill="#facc15" stroke="#1e3a8a" stroke-width="1.5"/>
+            <ellipse cx="27" cy="46" rx="7" ry="14" transform="rotate(15 27 46)" fill="#92400e" stroke="#451a03" stroke-width="2"/>
+            <ellipse cx="73" cy="46" rx="7" ry="14" transform="rotate(-15 73 46)" fill="#92400e" stroke="#451a03" stroke-width="2"/>
+            <circle cx="50" cy="44" r="20" fill="#fbbf24" stroke="#b45309" stroke-width="2"/>
+            <ellipse cx="50" cy="50" rx="11" ry="8.5" fill="#fef3c7"/>
+            <ellipse cx="50" cy="46" rx="4.5" ry="3.2" fill="#0f172a"/>
+            <path d="M44 53 Q50 58 56 53" stroke="#0f172a" stroke-width="2" fill="none" stroke-linecap="round"/>
+            <path d="M48 55 Q50 61 52 55" fill="#f43f5e"/>
+            <circle cx="42" cy="39" r="3.2" fill="#0f172a"/>
+            <circle cx="41" cy="38" r="1.1" fill="#ffffff"/>
+            <circle cx="58" cy="39" r="3.2" fill="#0f172a"/>
+            <circle cx="57" cy="38" r="1.1" fill="#ffffff"/>
+            ${{cappelloSvg}}
+          </g>
+        </svg>
+      `;
 
-      avatarContainer.appendChild(canvas);
+      avatarContainer.appendChild(dogBox);
       avatarContainer.appendChild(badge);
       wrapper.appendChild(bubble);
       wrapper.appendChild(avatarContainer);
@@ -128,7 +162,7 @@ def mostra_mascotte_assistente(sezione, ruolo_utente, nome_utente="Volontario", 
         }};
       }});
 
-      let isDragging = false, hasMoved = false, startX, startY, origR, origB, spinExtra = 0;
+      let isDragging = false, hasMoved = false, startX, startY, origR, origB, rotazione = 0;
 
       avatarContainer.addEventListener('pointerdown', (e) => {{
         isDragging = true; hasMoved = false;
@@ -147,86 +181,13 @@ def mostra_mascotte_assistente(sezione, ruolo_utente, nome_utente="Volontario", 
       window.parent.addEventListener('pointerup', () => {{
         if (isDragging && !hasMoved) {{
           bubble.style.display = (bubble.style.display === 'none') ? 'block' : 'none';
-          spinExtra += Math.PI * 2;
+          rotazione += 360;
+          dogBox.style.transition = 'transform 0.5s ease';
+          dogBox.style.transform = `rotate(${{rotazione}}deg)`;
         }}
         isDragging = false;
       }});
-
-      const ctx = canvas.getContext('2d');
-      let start = performance.now();
-      function animate(now) {{
-        if (!doc.getElementById('pc-mascotte-3d-wrapper')) return;
-        const t = (now - start) / 1000;
-        spinExtra *= 0.92;
-        const ang = Math.sin(t * 1.1) * 0.55 + spinExtra;
-        const fy = Math.sin(t * 3.5) * 4;
-        const scodinzolo = Math.sin(t * 12) * 9;
-        const orecchie = Math.sin(t * 4) * 2.5;
-        const dond = Math.sin(t * 2.5) * 2.5;
-        // Cane da Soccorso 3D (Labrador miele con pettorina gialla e blu PC)
-        const peloMiele = '#d97706';
-        const peloChiaro = '#fbbf24';
-        const orecchioCol = '#92400e';
-        const pettorinaGialla = '#facc15';
-        const bandaBlu = '#1e3a8a';
-
-        const parti = [
-          {{ x: -12, y: 46, z: -12, r: 7.5, col: peloMiele }},
-          {{ x: 12, y: 46, z: -12, r: 7.5, col: peloMiele }},
-          {{ x: -11, y: 48, z: 12, r: 7.5, col: peloMiele }},
-          {{ x: 11, y: 48, z: 12, r: 7.5, col: peloMiele }},
-          {{ x: -11, y: 54, z: 15, r: 6.5, col: peloChiaro }},
-          {{ x: 11, y: 54, z: 15, r: 6.5, col: peloChiaro }},
-          {{ x: scodinzolo * 0.5, y: 24, z: -22, r: 6, col: peloMiele }},
-          {{ x: scodinzolo, y: 14, z: -28, r: 5.5, col: peloChiaro }},
-          {{ x: scodinzolo * 1.3, y: 5, z: -32, r: 4.5, col: peloChiaro }},
-          {{ x: 0, y: 26, z: -6, r: 21, col: pettorinaGialla }},
-          {{ x: 0, y: 22, z: 6, r: 22, col: pettorinaGialla }},
-          {{ x: -17, y: 22, z: 2, r: 8.5, col: bandaBlu }},
-          {{ x: 17, y: 22, z: 2, r: 8.5, col: bandaBlu }},
-          {{ x: 0, y: 4, z: 8, r: 16, col: bandaBlu }},
-          {{ x: 0, y: 10, z: 22, r: 4.5, col: pettorinaGialla }},
-          {{ x: dond, y: -12, z: 8, r: 21, col: peloChiaro }},
-          {{ x: dond, y: -7, z: 24, r: 11.5, col: '#fef3c7' }},
-          {{ x: dond, y: -11, z: 34, r: 4.5, col: '#0f172a' }},
-          {{ x: 2 + dond, y: 1, z: 29, r: 3.5, col: '#f43f5e' }},
-          {{ x: -20 + dond, y: -10 + orecchie, z: 6, r: 8.5, col: orecchioCol }},
-          {{ x: -21 + dond, y: -1 + orecchie, z: 7, r: 7.5, col: orecchioCol }},
-          {{ x: 20 + dond, y: -10 - orecchie, z: 6, r: 8.5, col: orecchioCol }},
-          {{ x: 21 + dond, y: -1 - orecchie, z: 7, r: 7.5, col: orecchioCol }},
-          {{ x: -8 + dond, y: -17, z: 25, r: 3.3, col: '#0f172a' }},
-          {{ x: 8 + dond, y: -17, z: 25, r: 3.3, col: '#0f172a' }}
-        ];
-
-        if (isNatale) {{
-          parti.push({{ x: dond, y: -29, z: 8, r: 18, col: '#ffffff' }});
-          parti.push({{ x: 3 + dond, y: -42, z: 5, r: 12.5, col: '#dc2626' }});
-          parti.push({{ x: 11 + dond, y: -52 + orecchie, z: 1, r: 6, col: '#ffffff' }});
-        }} else {{
-          parti.push({{ x: dond, y: -27, z: 8, r: 19, col: bandaBlu }});
-          parti.push({{ x: dond, y: -23, z: 14, r: 17, col: pettorinaGialla }});
-        }}
-
-        ctx.clearRect(0, 0, 172, 172);
-        const cos = Math.cos(ang), sin = Math.sin(ang);
-        const proiettate = parti.map(p => {{
-          const rx = p.x * cos - p.z * sin;
-          const rz = p.x * sin + p.z * cos;
-          const sc = 230 / (230 - rz);
-          return {{ sx: 86 + rx * sc, sy: 92 + (p.y + fy) * sc, sr: p.r * sc, z: rz, col: p.col }};
-        }}).sort((a, b) => a.z - b.z);
-
-        for (const s of proiettate) {{
-          const g = ctx.createRadialGradient(s.sx - s.sr * 0.3, s.sy - s.sr * 0.3, s.sr * 0.1, s.sx, s.sy, s.sr);
-          g.addColorStop(0, '#ffffff'); g.addColorStop(0.28, s.col); g.addColorStop(1, s.col);
-          ctx.fillStyle = g;
-          ctx.beginPath(); ctx.arc(s.sx, s.sy, Math.max(1, s.sr), 0, Math.PI * 2); ctx.fill();
-        }}
-        requestAnimationFrame(animate);
-      }}
-      requestAnimationFrame(animate);
     }})();
     </script>
     """
     st.components.v1.html(codice_html, height=0)
-

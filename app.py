@@ -942,37 +942,144 @@ elif scelta == "Calendario Eventi":
     else:
         st.info("Nessun evento nel calendario.")
 
+# ==========================================
+# 5. GRAFICI E REPORT (Admin e Caposquadra)
+# ==========================================
 elif scelta == "Grafici e Report":
-    st.header("📊 Riepilogo Operativo e Statistiche")
+    st.header("📊 Report Interventi e Calendario Presenze")
 
-    vol = supabase.table("volontari").select("*").execute().data
-    mez = supabase.table("mezzi_attrezzature").select("*").execute().data
-    ev = supabase.table("missioni_eventi").select("*").execute().data
-    anom = supabase.table("anomalie_mezzi").select("*").eq("risolta", False).execute().data
+    vol_all = supabase.table("volontari").select("*").order("cognome").execute().data
+    ev_all = supabase.table("missioni_eventi").select("*").execute().data
 
-    m1, m2, m3, m4 = st.columns(4)
-    m1.metric("Totale Volontari", len(vol))
-    m2.metric("Mezzi / Attrezzature", len(mez))
-    m3.metric("Eventi / Missioni", len(ev))
-    m4.metric("Anomalie Aperte", len(anom))
+    # Considera solo le missioni/eventi effettivamente svolti (stato Chiuso)
+    missioni_chiuse = [
+        e for e in ev_all
+        if (e.get("stato_missione") or "Chiuso") == "Chiuso"
+        and e.get("categoria_missione") in ["Istantanea", "Programmata"]
+    ]
+
+    # --- FILTRI ANNO E MESE ---
+    anni_disp = sorted(list(set([int(e["data_inizio"][:4]) for e in missioni_chiuse if e.get("data_inizio")] + [date.today().year])), reverse=True)
+    mesi_lista = [
+        "Tutto l'anno", "Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno",
+        "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"
+    ]
+
+    f1, f2 = st.columns(2)
+    anno_scelto = f1.selectbox("Seleziona Anno:", anni_disp)
+    mese_scelto_nome = f2.selectbox("Seleziona Periodo / Mese:", mesi_lista)
+    mese_num = mesi_lista.index(mese_scelto_nome)  # 0 = Tutto l'anno, 1..12 = Mese
+
+    # Filtra le missioni per anno e mese
+    missioni_filtrate = []
+    for m in missioni_chiuse:
+        d_str = m.get("data_inizio")
+        if not d_str:
+            continue
+        dt = datetime.strptime(d_str[:10], "%Y-%m-%d").date()
+        if dt.year == anno_scelto:
+            if mese_num == 0 or dt.month == mese_num:
+                missioni_filtrate.append(m)
+
+    # Funzione calcolo durata in ore di una missione
+    def calcola_ore_missione(m):
+        try:
+            d1 = datetime.strptime(m["data_inizio"][:10], "%Y-%m-%d").date()
+            d2 = datetime.strptime((m.get("data_fine") or m["data_inizio"])[:10], "%Y-%m-%d").date()
+            o1 = datetime.strptime((m.get("ora_inizio") or "00:00")[:5], "%H:%M").time()
+            o2 = datetime.strptime((m.get("ora_fine") or "00:00")[:5], "%H:%M").time()
+            inizio_dt = datetime.combine(d1, o1)
+            fine_dt = datetime.combine(d2, o2)
+            diff = (fine_dt - inizio_dt).total_seconds() / 3600.0
+            return round(max(diff, 0.0), 1)
+        except Exception:
+            return 0.0
+
+    # --- CONTATORI INTERVENTI ---
+    tot_interventi = len(missioni_filtrate)
+    tot_istantanee = len([m for m in missioni_filtrate if m.get("categoria_missione") == "Istantanea"])
+    tot_programmate = len([m for m in missioni_filtrate if m.get("categoria_missione") == "Programmata"])
+    tot_ore_uomo = sum(calcola_ore_missione(m) * len(m.get("volontari_ids") or []) for m in missioni_filtrate)
+
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric(f"Interventi ({mese_scelto_nome})", tot_interventi)
+    c2.metric("Emergenze (Istantanee)", tot_istantanee)
+    c3.metric("Missioni Programmate", tot_programmate)
+    c4.metric("Ore Uomo Erogate", f"{tot_ore_uomo:.1f} h")
 
     st.divider()
-    g1, g2 = st.columns(2)
 
-    with g1:
-        st.subheader("Attività per Tipologia")
-        if ev:
-            df_ev = pd.DataFrame(ev)
-            conteggio_tipi = df_ev["tipo"].value_counts()
-            st.bar_chart(conteggio_tipi)
+    # --- GRAFICO ANDAMENTO ---
+    if mese_num == 0:
+        st.subheader(f"📈 Andamento Mensile Interventi — Anno {anno_scelto}")
+        conteggio_mesi = {mesi_lista[i]: 0 for i in range(1, 13)}
+        for m in missioni_filtrate:
+            mese_idx = int(m["data_inizio"][5:7])
+            conteggio_mesi[mesi_lista[mese_idx]] += 1
+        df_mesi = pd.DataFrame({"Mese": list(conteggio_mesi.keys()), "Interventi": list(conteggio_mesi.values())}).set_index("Mese")
+        st.bar_chart(df_mesi)
+    else:
+        st.subheader(f"📊 Tipologia Attività — {mese_scelto_nome} {anno_scelto}")
+        if missioni_filtrate:
+            attivita_list = [m.get("tipo_attivita") or "Non specificata" for m in missioni_filtrate]
+            df_att = pd.Series(attivita_list).value_counts()
+            st.bar_chart(df_att)
         else:
-            st.info("Inserisci missioni o eventi per vedere il grafico.")
+            st.info("Nessun intervento registrato in questo mese.")
 
-    with g2:
-        st.subheader("Chilometraggio / Ore per Mezzo")
-        if mez:
-            df_mez = pd.DataFrame(mez)[["nome", "km_attuali"]].set_index("nome")
-            st.bar_chart(df_mez)
-        else:
-            st.info("Inserisci mezzi per vedere il grafico.")
+    st.divider()
 
+    # --- CALENDARIO PRESENZE VOLONTARI ---
+    st.subheader(f"🗓️ Calendario Presenze Volontari ({mese_scelto_nome} {anno_scelto})")
+
+    if vol_all:
+        righe_presenze = []
+        for v in vol_all:
+            vid = v["id"]
+            riga = {"Volontario": f"{v['cognome']} {v['nome']}"}
+            presenze_tot = 0
+            ore_tot = 0.0
+
+            if mese_num == 0:
+                # Vista Annuale: colonne Gennaio .. Dicembre
+                for m_idx in range(1, 13):
+                    nome_col = mesi_lista[m_idx][:3]
+                    count_m = 0
+                    for m in missioni_filtrate:
+                        if int(m["data_inizio"][5:7]) == m_idx and vid in (m.get("volontari_ids") or []):
+                            count_m += 1
+                            presenze_tot += 1
+                            ore_tot += calcola_ore_missione(m)
+                    riga[nome_col] = count_m if count_m > 0 else "-"
+            else:
+                # Vista Mensile: colonne giorni 1 .. 31
+                import calendar
+                giorni_nel_mese = calendar.monthrange(anno_scelto, mese_num)[1]
+                giorni_presente = set()
+                for m in missioni_filtrate:
+                    if vid in (m.get("volontari_ids") or []):
+                        gg = int(m["data_inizio"][8:10])
+                        giorni_presente.add(gg)
+                        presenze_tot += 1
+                        ore_tot += calcola_ore_missione(m)
+
+                for g in range(1, giorni_nel_mese + 1):
+                    riga[f"{g:02d}"] = "✅" if g in giorni_presente else ""
+
+            riga["Tot. Presenze"] = presenze_tot
+            riga["Tot. Ore"] = f"{ore_tot:.1f} h"
+            righe_presenze.append(riga)
+
+        df_presenze = pd.DataFrame(righe_presenze)
+        st.dataframe(df_presenze, use_container_width=True, hide_index=True)
+
+        # Pulsante esportazione CSV / Excel
+        csv_data = df_presenze.to_csv(index=False, sep=";").encode("utf-8-sig")
+        st.download_button(
+            label="📥 Scarica Calendario Presenze (Excel / CSV)",
+            data=csv_data,
+            file_name=f"presenze_pc_{anno_scelto}_{mese_scelto_nome.lower().replace(' ', '_')}.csv",
+            mime="text/csv"
+        )
+    else:
+        st.info("Nessun volontario presente in anagrafica.")

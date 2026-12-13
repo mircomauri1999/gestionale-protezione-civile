@@ -210,7 +210,7 @@ with st.sidebar:
                     except Exception as e:
                         st.error(f"Errore: {e}")
 
-    if st.button("Esci (Logout)", use_container_width=True):
+    if st.button("Esci (Logout)", use_container_width=True, type="primary"):
         supabase.auth.sign_out()
         st.session_state.user = None
         st.session_state.profilo = None

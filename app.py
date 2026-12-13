@@ -149,38 +149,58 @@ if scelta == "Anagrafica Volontari":
                             st.warning("La password deve avere almeno 6 caratteri.")
                         else:
                             try:
-                                res_id = supabase.rpc("crea_account_volontario", {
-                                    "p_username": username_nuovo.strip().lower(),
-                                    "p_password": pwd_temp,
-                                    "p_nome": nome.strip(),
-                                    "p_cognome": cognome.strip(),
-                                    "p_cf": cf.strip(),
-                                    "p_data_nascita": str(d_nascita) if d_nascita else None,
-                                    "p_luogo_nascita": l_nascita.strip(),
-                                    "p_indirizzo": indirizzo.strip(),
-                                    "p_telefono": tel.strip(),
-                                    "p_ruolo": ruolo_nuovo,
-                                    "p_sangue": sangue.strip(),
-                                    "p_allergie": allergie.strip(),
-                                    "p_stato": stato_op,
-                                    "p_ultima_attivita": str(d_ult_att) if d_ult_att else str(date.today())
-                                }).execute()
-                                
-                                nuovo_vol_id = res_id.data
-                                path_pat = carica_documento_storage(file_patente, nuovo_vol_id, "patente")
-                                path_ci = carica_documento_storage(file_ci, nuovo_vol_id, "ci")
-                                
-                                supabase.table("volontari").update({
-                                    "categoria_patente": cat_patente.strip().upper(),
-                                    "scadenza_patente": str(scad_patente) if scad_patente else None,
-                                    "foto_patente_path": path_pat,
-                                    "foto_ci_path": path_ci
-                                }).eq("id", nuovo_vol_id).execute()
+                                # Salva la sessione attuale dell'Admin prima di registrare il nuovo utente
+                                sessione_admin = supabase.auth.get_session()
+                                user_clean = username_nuovo.strip().lower()
+                                email_fittizia = user_clean if "@" in user_clean else f"{user_clean}@pc.local"
 
-                                st.success(f"Account e documenti salvati per {nome} {cognome}!")
-                                st.rerun()
+                                # Registrazione ufficiale tramite Supabase Auth
+                                res_auth = supabase.auth.sign_up({
+                                    "email": email_fittizia,
+                                    "password": pwd_temp
+                                })
+
+                                # Ripristina subito la sessione dell'Admin
+                                if sessione_admin and sessione_admin.session:
+                                    supabase.auth.set_session(
+                                        sessione_admin.session.access_token,
+                                        sessione_admin.session.refresh_token
+                                    )
+
+                                if res_auth.user:
+                                    nuovo_vol_id = res_auth.user.id
+                                    path_pat = carica_documento_storage(file_patente, nuovo_vol_id, "patente")
+                                    path_ci = carica_documento_storage(file_ci, nuovo_vol_id, "ci")
+
+                                    supabase.table("volontari").upsert({
+                                        "id": nuovo_vol_id,
+                                        "username": user_clean,
+                                        "email": email_fittizia,
+                                        "nome": nome.strip(),
+                                        "cognome": cognome.strip(),
+                                        "codice_fiscale": cf.strip() if cf.strip() else None,
+                                        "data_nascita": str(d_nascita) if d_nascita else None,
+                                        "luogo_nascita": l_nascita.strip(),
+                                        "indirizzo_residenza": indirizzo.strip(),
+                                        "telefono": tel.strip(),
+                                        "ruolo": ruolo_nuovo,
+                                        "gruppo_sanguigno": sangue.strip(),
+                                        "allergie_intolleranze": allergie.strip(),
+                                        "stato_operativo": stato_op,
+                                        "data_ultima_attivita": str(d_ult_att) if d_ult_att else str(date.today()),
+                                        "categoria_patente": cat_patente.strip().upper(),
+                                        "scadenza_patente": str(scad_patente) if scad_patente else None,
+                                        "foto_patente_path": path_pat,
+                                        "foto_ci_path": path_ci
+                                    }).execute()
+
+                                    st.success(f"Account creato per {nome} {cognome}! Utente: {user_clean}")
+                                    st.rerun()
+                                else:
+                                    st.error("Impossibile creare l'utente. Verifica che il Nome Utente non sia già esistente.")
                             except Exception as e:
-                                st.error(f"Errore: {e}")
+                                st.error(f"Errore creazione utente: {e}")
+
 
     volontari_data = supabase.table("volontari").select("*").order("cognome").execute().data
     attestati_data = supabase.table("attestati").select("*").order("data_scadenza").execute().data

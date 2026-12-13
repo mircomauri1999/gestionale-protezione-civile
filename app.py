@@ -155,8 +155,12 @@ st.markdown(
         background-color: #0f172a;
         color: white;
     }}
-    section[data-testid="stSidebar"] * {{
-        color: #f8fafc !important;
+ section[data-testid="stSidebar"] [data-baseweb="select"] *,
+ section[data-testid="stSidebar"] input {
+     color: #1e3a8a !important;
+     font-weight: bold !important;
+ }
+
     }}
     [data-testid="stExpandSidebarButton"] svg,
     [data-testid="collapsedControl"] svg {{

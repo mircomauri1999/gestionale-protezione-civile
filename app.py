@@ -2,6 +2,7 @@ import streamlit as st
 from supabase import create_client, Client
 import pandas as pd
 from datetime import datetime, date
+from mascotte import mostra_mascotte_assistente
 
 st.set_page_config(
     page_title="Protezione Civile - Gestionale",

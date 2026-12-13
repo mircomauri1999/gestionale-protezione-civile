@@ -274,13 +274,26 @@ is_caposquadra = ruolo in ["admin", "caposquadra"]
 # Stile grafico personalizzato (Colori Protezione Civile + chiusura automatica menu su mobile)
 st.markdown(
     """
-    /* Nasconde l'icona originale delle doppie frecce */
+    <style>
+    header[data-testid="stHeader"] {
+        background-color: #1e3a8a;
+        border-bottom: 3px solid #facc15;
+    }
+    div.stButton > button[kind="primary"] {
+        background-color: #1d4ed8;
+        border: none;
+    }
+    section[data-testid="stSidebar"] {
+        background-color: #0f172a;
+        color: white;
+    }
+    section[data-testid="stSidebar"] * {
+        color: #f8fafc !important;
+    }
     [data-testid="stExpandSidebarButton"] svg,
     [data-testid="collapsedControl"] svg {
         display: none !important;
     }
-
-    /* Inserisce l'icona del Libro + scritta MENU in giallo ben visibile */
     [data-testid="stExpandSidebarButton"]::after,
     [data-testid="collapsedControl"]::after {
         content: "📖 MENU";
@@ -291,26 +304,6 @@ st.markdown(
         padding: 4px 10px;
         border-radius: 6px;
         border: 1px solid #facc15;
-    }
-
-    <style>
-    /* Barra superiore blu istituzionale con bordo giallo */
-    header[data-testid="stHeader"] {
-        background-color: #1e3a8a;
-        border-bottom: 3px solid #facc15;
-    }
-    /* Pulsanti primari blu */
-    div.stButton > button[kind="primary"] {
-        background-color: #1d4ed8;
-        border: none;
-    }
-    /* Stile menu laterale */
-    section[data-testid="stSidebar"] {
-        background-color: #0f172a;
-        color: white;
-    }
-    section[data-testid="stSidebar"] * {
-        color: #f8fafc !important;
     }
     </style>
     """,

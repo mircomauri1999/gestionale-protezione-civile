@@ -887,6 +887,78 @@ elif scelta == "Mezzi e Attrezzature":
                             st.success("Elemento eliminato.")
                             st.rerun()
 
+    if puo_mezzi_edit:
+        with st.expander("📤 Importa Mezzi / Attrezzature da File CSV (Excel)", expanded=False):
+            modello_m_csv = (
+                "tipo;targa;matricola;marca;modello;pos_gruppo;km_attuali;scadenza_revisione;scadenza_assicurazione;scadenza_bollo;ultima_manutenzione;prossima_manutenzione;stato\n"
+                "Mezzo;ZA181MK;;Mitsubishi;Pajero Pinin;POS AIB;85400;2027-05-20;2026-11-30;2027-01-31;;;Operativo\n"
+                "Attrezzatura;;MAT-01;Honda;Generatore EU22i;POS IDRO;0;;;;2026-06-01;2027-06-01;Operativo\n"
+            ).encode("utf-8-sig")
+
+            st.download_button(
+                label="📥 Scarica Modello CSV Mezzi/Attrezzature",
+                data=modello_m_csv,
+                file_name="modello_importazione_mezzi.csv",
+                mime="text/csv"
+            )
+
+            file_m_csv = st.file_uploader("Carica il file CSV compilato", type=["csv"], key="upload_csv_mezzi")
+            if file_m_csv is not None:
+                try:
+                    try:
+                        df_m = pd.read_csv(file_m_csv, sep=None, engine="python", dtype=str, encoding="utf-8-sig").fillna("")
+                    except UnicodeDecodeError:
+                        file_m_csv.seek(0)
+                        df_m = pd.read_csv(file_m_csv, sep=None, engine="python", dtype=str, encoding="latin-1").fillna("")
+                    
+                    st.write("Anteprima righe:", df_m[["tipo", "targa", "matricola", "marca", "modello", "pos_gruppo"]].head())
+
+                    if st.button("🚀 Avvia Importazione Mezzi", type="primary"):
+                        importati = 0
+                        for _, row in df_m.iterrows():
+                            tipo_r = row.get("tipo", "Mezzo").strip().capitalize()
+                            if tipo_r not in ["Mezzo", "Attrezzatura"]:
+                                tipo_r = "Mezzo"
+                            targa_r = row.get("targa", "").strip().upper()
+                            matr_r = row.get("matricola", "").strip().upper()
+                            marca_r = row.get("marca", "").strip()
+                            modello_r = row.get("modello", "").strip()
+                            if not (marca_r or modello_r):
+                                continue
+
+                            nome_comp = f"{marca_r} {modello_r}".strip()
+                            ident_princ = targa_r if targa_r else matr_r
+                            km_val = int(row.get("km_attuali")) if row.get("km_attuali", "").strip().isdigit() else 0
+                            stato_r = row.get("stato", "Operativo").strip()
+                            if stato_r not in ["Operativo", "In manutenzione", "Fuori servizio"]:
+                                stato_r = "Operativo"
+
+                            supabase.table("mezzi_attrezzature").insert({
+                                "gruppo": mio_gruppo,
+                                "tipo": tipo_r,
+                                "targa": targa_r,
+                                "matricola": matr_r,
+                                "targa_matricola": ident_princ,
+                                "marca": marca_r,
+                                "modello": modello_r,
+                                "marca_modello": nome_comp,
+                                "nome": nome_comp,
+                                "pos_gruppo": row.get("pos_gruppo", "").strip().upper(),
+                                "km_attuali": km_val,
+                                "scadenza_revisione": row.get("scadenza_revisione", "").strip() or None,
+                                "scadenza_assicurazione": row.get("scadenza_assicurazione", "").strip() or None,
+                                "scadenza_bollo": row.get("scadenza_bollo", "").strip() or None,
+                                "ultima_manutenzione": row.get("ultima_manutenzione", "").strip() or None,
+                                "prossima_manutenzione": row.get("prossima_manutenzione", "").strip() or None,
+                                "stato": stato_r
+                            }).execute()
+                            importati += 1
+
+                        st.success(f"Importati {importati} elementi nel gruppo {mio_gruppo}!")
+                        st.rerun()
+                except Exception as e_m:
+                    st.error(f"Errore lettura CSV: {e_m}")
+
     if mezzi:
         lista_pos = sorted(list(set([m.get("pos_gruppo") or "Senza POS" for m in mezzi])))
         filtro_pos = st.multiselect("Filtra per POS / Gruppo Emergenza:", lista_pos, default=lista_pos)
@@ -1323,6 +1395,11 @@ elif scelta == "Missioni":
                     st.markdown(f"### [{cat.upper()}] {num_txt}{m_ev['titolo']} — {badge_stato}")
                     orari_str = f" ({m_ev.get('ora_inizio') or '--:--'} - {m_ev.get('ora_fine') or '--:--'})"
                     st.write(f"📍 **Luogo:** {m_ev.get('luogo') or '-'} | 🗓️ **Dal:** {m_ev['data_inizio'][:10]} **al:** {(m_ev.get('data_fine') or m_ev['data_inizio'])[:10]}{orari_str}")
+                    if m_ev.get("luogo"):
+                        import urllib.parse
+                        dest_url = urllib.parse.quote(m_ev["luogo"])
+                        st.link_button("🗺️ Apri Navigatore", f"https://google.com{dest_url}")
+
                     st.write(f"🛠️ **Attività:** {m_ev.get('tipo_attivita') or '-'}")
 
                     if cat == "Programmata":
@@ -1583,6 +1660,11 @@ elif scelta == "Calendario Eventi":
                 with col_e1:
                     st.markdown(f"### [{ev['tipo']}] {num_p}{ev['titolo']}")
                     st.write(f"📍 **Luogo:** {ev.get('luogo') or 'Sede / Da definire'} | 🗓️ **Dal:** {ev['data_inizio'][:10]}{ora_txt} **al:** {data_ev_fine}")
+                     if ev.get("luogo"):
+                        import urllib.parse
+                        dest_url = urllib.parse.quote(m_ev["luogo"])
+                        st.link_button("🗺️ Apri Navigatore", f"https://google.com{dest_url}")
+                   
                     if ev.get("note_report"):
                         st.write(f"📝 *Note:* {ev['note_report']}")
 

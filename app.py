@@ -1071,7 +1071,7 @@ elif scelta == "Anagrafica Locali":
                 with c_l_sx:
                     st.markdown(f"### 🏠 {loc['nome_locale']} (`{loc.get('tipologia') or 'Locale'}`)")
                     st.write(f"📍 **Indirizzo:** {loc.get('indirizzo') or 'Non specificato'}")
-                      if loc.get("indirizzo"):
+                    if loc.get("indirizzo"):
                         import urllib.parse
                         ind_url = urllib.parse.quote(loc["indirizzo"])
                         st.link_button("🗺️ Avvia Navigatore (Google Maps)", f"https://google.com{ind_url}")

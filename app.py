@@ -623,11 +623,15 @@ if scelta == "Anagrafica Volontari":
             })
         st.dataframe(pd.DataFrame(righe), use_container_width=True, hide_index=True)
 
-        st.divider()
-        opzioni_vol = {f"{v['cognome']} {v['nome']}": v for v in volontari_data}
-        vol_scelto_nome = st.selectbox("Seleziona un volontario per Documenti e Corsi:", list(opzioni_vol.keys()))
-        vol_scelto = opzioni_vol[vol_scelto_nome]
-        vol_scelto_id = vol_scelto["id"]
+     opzioni_vol = {f"{v['cognome']} {v['nome']}": v for v in volontari_data}
+     vol_scelto_nome = st.selectbox(
+         "Seleziona un volontario per Documenti e Corsi:",
+         list(opzioni_vol.keys()),
+         key=f"sel_doc_{mio_gruppo}"
+     )
+     if vol_scelto_nome and vol_scelto_nome in opzioni_vol:
+         vol_scelto = opzioni_vol[vol_scelto_nome]
+         vol_scelto_id = vol_scelto["id"]
 
         if is_caposquadra or puo_anagrafica or (vol_scelto_id == st.session_state.user.id):
             st.subheader(f"🪪 Documenti Allegati di {vol_scelto_nome}")

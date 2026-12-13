@@ -274,6 +274,25 @@ is_caposquadra = ruolo in ["admin", "caposquadra"]
 # Stile grafico personalizzato (Colori Protezione Civile + chiusura automatica menu su mobile)
 st.markdown(
     """
+    /* Nasconde l'icona originale delle doppie frecce */
+    [data-testid="stExpandSidebarButton"] svg,
+    [data-testid="collapsedControl"] svg {
+        display: none !important;
+    }
+
+    /* Inserisce l'icona del Libro + scritta MENU in giallo ben visibile */
+    [data-testid="stExpandSidebarButton"]::after,
+    [data-testid="collapsedControl"]::after {
+        content: "📖 MENU";
+        color: #facc15 !important;
+        font-weight: bold;
+        font-size: 0.95rem;
+        background-color: rgba(255, 255, 255, 0.12);
+        padding: 4px 10px;
+        border-radius: 6px;
+        border: 1px solid #facc15;
+    }
+
     <style>
     /* Barra superiore blu istituzionale con bordo giallo */
     header[data-testid="stHeader"] {

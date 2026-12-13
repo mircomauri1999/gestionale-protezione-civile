@@ -149,23 +149,20 @@ if scelta == "Anagrafica Volontari":
                             st.warning("La password deve avere almeno 6 caratteri.")
                         else:
                             try:
-                                # Salva la sessione attuale dell'Admin prima di registrare il nuovo utente
                                 sessione_admin = supabase.auth.get_session()
                                 user_clean = username_nuovo.strip().lower()
                                 email_fittizia = user_clean if "@" in user_clean else f"{user_clean}@pc.local"
 
-                                # Registrazione ufficiale tramite Supabase Auth
                                 res_auth = supabase.auth.sign_up({
                                     "email": email_fittizia,
                                     "password": pwd_temp
                                 })
 
-                             # Ripristina subito la sessione dell'Admin
-                             if sessione_admin:
-                                 supabase.auth.set_session(
-                                     sessione_admin.access_token,
-                                     sessione_admin.refresh_token
-                                 )
+                                if sessione_admin:
+                                    supabase.auth.set_session(
+                                        sessione_admin.access_token,
+                                        sessione_admin.refresh_token
+                                    )
 
                                 if res_auth.user:
                                     nuovo_vol_id = res_auth.user.id
@@ -200,7 +197,6 @@ if scelta == "Anagrafica Volontari":
                                     st.error("Impossibile creare l'utente. Verifica che il Nome Utente non sia già esistente.")
                             except Exception as e:
                                 st.error(f"Errore creazione utente: {e}")
-
 
     volontari_data = supabase.table("volontari").select("*").order("cognome").execute().data
     attestati_data = supabase.table("attestati").select("*").order("data_scadenza").execute().data

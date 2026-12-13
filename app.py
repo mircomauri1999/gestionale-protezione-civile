@@ -896,9 +896,10 @@ elif scelta == "Missioni":
         st.info("Nessuna missione registrata al momento.")
 
 # ==========================================
-# 4. CALENDARIO EVENTI E ADESIONI
+# 4. CALENDARIO EVENTI E ADESIONI (GRIGLIA MENSILE + LISTA)
 # ==========================================
 elif scelta == "Calendario Eventi":
+    import calendar
     st.header("📅 Calendario Eventi e Disponibilità")
 
     volontari_cal = supabase.table("volontari").select("id, nome, cognome").execute().data
@@ -938,31 +939,89 @@ elif scelta == "Calendario Eventi":
                     else:
                         st.warning("Inserisci almeno il titolo dell'evento.")
 
-    # --- FILTRO VISUALIZZAZIONE ---
-    vista_cal = st.radio("Visualizza:", ["Prossimi Eventi e Programmate", "Storico Completo"], horizontal=True)
     eventi_cal = supabase.table("missioni_eventi").select("*").order("data_inizio", desc=False).execute().data
 
-    if vista_cal == "Storico Completo":
-        eventi_cal = list(reversed(eventi_cal))
+    # --- SELETTORE MESE E ANNO PER LA GRIGLIA ---
+    mesi_italiano = [
+        "Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno",
+        "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"
+    ]
+    sel_c1, sel_c2 = st.columns([2, 1])
+    mese_cal_nome = sel_c1.selectbox("Mese:", mesi_italiano, index=date.today().month - 1)
+    mese_cal_num = mesi_italiano.index(mese_cal_nome) + 1
+    anno_cal_num = sel_c2.number_input("Anno:", min_value=2024, max_value=2035, value=date.today().year, step=1)
 
-    if eventi_cal:
-        oggi_str = str(date.today())
-        trovati = 0
+    # --- DISEGNO GRIGLIA CALENDARIO MENSILE (LUN-DOM) ---
+    st.subheader(f"🗓️ {mese_cal_nome} {anno_cal_num}")
+    st.caption("Legenda: 🔴 Emergenza | 🟡 Missione Programmata | 🔵 Evento / Esercitazione / Riunione")
 
-        for ev in eventi_cal:
-            data_ev_fine = (ev.get("data_fine") or ev["data_inizio"])[:10]
-            if vista_cal == "Prossimi Eventi e Programmate" and data_ev_fine < oggi_str:
-                continue
+    # Intestazione giorni della settimana
+    giorni_sett = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"]
+    cols_header = st.columns(7)
+    for idx_g, g_nome in enumerate(giorni_sett):
+        cols_header[idx_g].markdown(f"<div style='text-align:center; font-weight:bold; background:#1e293b; color:white; padding:6px; border-radius:6px;'>{g_nome}</div>", unsafe_allow_html=True)
 
-            trovati += 1
+    # Matrice delle settimane del mese
+    cal_matrix = calendar.monthcalendar(anno_cal_num, mese_cal_num)
+    oggi = date.today()
+
+    for settimana in cal_matrix:
+        cols_days = st.columns(7)
+        for idx_col, giorno_num in enumerate(settimana):
+            with cols_days[idx_col]:
+                if giorno_num == 0:
+                    st.markdown("<div style='min-height:95px; background:#f8fafc; border-radius:6px;'></div>", unsafe_allow_html=True)
+                else:
+                    data_cella = date(anno_cal_num, mese_cal_num, giorno_num)
+                    is_oggi = (data_cella == oggi)
+                    bordo = "2px solid #2563eb" if is_oggi else "1px solid #cbd5e1"
+                    sfondo = "#eff6ff" if is_oggi else "white"
+
+                    # Trova eventi attivi in questo giorno
+                    badge_eventi_html = ""
+                    for ev in eventi_cal:
+                        d_ini = datetime.strptime(ev["data_inizio"][:10], "%Y-%m-%d").date()
+                        d_fin = datetime.strptime((ev.get("data_fine") or ev["data_inizio"])[:10], "%Y-%m-%d").date()
+                        if d_ini <= data_cella <= d_fin:
+                            cat = ev.get("categoria_missione") or "Evento"
+                            colore_pill = "#fee2e2; color:#991b1b" if cat == "Istantanea" else ("#fef3c7; color:#92400e" if cat == "Programmata" else "#dbeafe; color:#1e40af")
+                            pallino = "🔴" if cat == "Istantanea" else ("🟡" if cat == "Programmata" else "🔵")
+                            titolo_breve = ev["titolo"][:16] + ("…" if len(ev["titolo"]) > 16 else "")
+                            badge_eventi_html += f"<div style='background:{colore_pill}; font-size:0.72rem; padding:2px 4px; border-radius:4px; margin-top:3px; line-height:1.15;'>{pallino} {titolo_breve}</div>"
+
+                    st.markdown(
+                        f"<div style='min-height:95px; background:{sfondo}; border:{bordo}; border-radius:6px; padding:5px; margin-bottom:6px;'>"
+                        f"<div style='font-weight:bold; font-size:0.85rem; color:#0f172a;'>{giorno_num} {'(Oggi)' if is_oggi else ''}</div>"
+                        f"{badge_eventi_html}"
+                        f"</div>",
+                        unsafe_allow_html=True
+                    )
+
+    st.divider()
+
+    # --- DETTAGLIO EVENTI DEL MESE E PULSANTI ADESIONE ---
+    st.subheader(f"📋 Dettagli e Adesioni — {mese_cal_nome} {anno_cal_num}")
+
+    primo_giorno_mese = date(anno_cal_num, mese_cal_num, 1)
+    ultimo_giorno_mese = date(anno_cal_num, mese_cal_num, calendar.monthrange(anno_cal_num, mese_cal_num)[1])
+
+    eventi_del_mese = []
+    for ev in eventi_cal:
+        d_ini = datetime.strptime(ev["data_inizio"][:10], "%Y-%m-%d").date()
+        d_fin = datetime.strptime((ev.get("data_fine") or ev["data_inizio"])[:10], "%Y-%m-%d").date()
+        if d_ini <= ultimo_giorno_mese and d_fin >= primo_giorno_mese:
+            eventi_del_mese.append(ev)
+
+    if eventi_del_mese:
+        for ev in eventi_del_mese:
             cat = ev.get("categoria_missione") or "Evento"
             num_p = f"N° {ev['numero_missione']} — " if ev.get("numero_missione") else ""
             ora_txt = f" ore {ev['ora_inizio'][:5]}" if ev.get("ora_inizio") else ""
+            data_ev_fine = (ev.get("data_fine") or ev["data_inizio"])[:10]
 
             presenti_ids = list(ev.get("adesioni_presenti") or [])
             assenti_ids = list(ev.get("adesioni_assenti") or [])
 
-            # Per le missioni programmate include anche i volontari già convocati
             if cat == "Programmata":
                 for vid in (ev.get("volontari_ids") or []):
                     if vid not in presenti_ids and vid not in assenti_ids:
@@ -973,7 +1032,7 @@ elif scelta == "Calendario Eventi":
 
                 with col_e1:
                     st.markdown(f"### [{ev['tipo']}] {num_p}{ev['titolo']}")
-                    st.write(f"📍 **Luogo:** {ev.get('luogo') or 'Sede / Da definire'} | 🗓️ **Data:** {ev['data_inizio'][:10]}{ora_txt} (fino al {data_ev_fine})")
+                    st.write(f"📍 **Luogo:** {ev.get('luogo') or 'Sede / Da definire'} | 🗓️ **Dal:** {ev['data_inizio'][:10]}{ora_txt} **al:** {data_ev_fine}")
                     if ev.get("note_report"):
                         st.write(f"📝 *Note:* {ev['note_report']}")
 
@@ -1021,11 +1080,8 @@ elif scelta == "Calendario Eventi":
                         if st.button("🗑️ Elimina", key=f"del_ev_{ev['id']}", use_container_width=True):
                             supabase.table("missioni_eventi").delete().eq("id", ev["id"]).execute()
                             st.rerun()
-
-        if trovati == 0:
-            st.info("Nessun evento futuro in programma. Passa a 'Storico Completo' per vedere quelli passati.")
     else:
-        st.info("Nessun evento nel calendario.")
+        st.info(f"Nessun evento o missione in programma per {mese_cal_nome} {anno_cal_num}.")
 
 # ==========================================
 # 5. GRAFICI E REPORT (Admin e Caposquadra)

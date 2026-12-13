@@ -895,23 +895,32 @@ elif scelta == "Missioni":
     else:
         st.info("Nessuna missione registrata al momento.")
 
+# ==========================================
+# 4. CALENDARIO EVENTI E ADESIONI
+# ==========================================
 elif scelta == "Calendario Eventi":
-    st.header("📅 Calendario Eventi, Esercitazioni e Storico")
+    st.header("📅 Calendario Eventi e Disponibilità")
 
-    if is_caposquadra:
-        with st.expander("➕ Registra Nuovo Evento / Esercitazione / Riunione"):
+    volontari_cal = supabase.table("volontari").select("id, nome, cognome").execute().data
+    mappa_nomi_cal = {v["id"]: f"{v['cognome']} {v['nome']}" for v in volontari_cal}
+    mio_id = st.session_state.user.id
+
+    # --- CREAZIONE EVENTO (SOLO ADMIN) ---
+    if is_admin:
+        with st.expander("➕ Aggiungi Evento al Calendario (Solo Admin)", expanded=False):
             with st.form("nuovo_evento_cal", clear_on_submit=True):
                 c1, c2 = st.columns([2, 1])
-                titolo = c1.text_input("Titolo / Oggetto *")
-                tipo_ev = c2.selectbox("Tipologia", ["Esercitazione", "Manutenzione", "Riunione", "Altro"])
+                titolo = c1.text_input("Titolo / Oggetto Evento *")
+                tipo_ev = c2.selectbox("Tipologia", ["Esercitazione", "Riunione", "Manutenzione", "Corso / Formazione", "Altro"])
 
-                c3, c4, c5 = st.columns(3)
+                c3, c4, c5, c6 = st.columns(4)
                 d_inizio = c3.date_input("Data Inizio", value=date.today())
-                d_fine = c4.date_input("Data Fine", value=date.today())
-                luogo = c5.text_input("Luogo / Sede")
+                o_inizio = c4.time_input("Ora Inizio", value=datetime.now().time())
+                d_fine = c5.date_input("Data Fine", value=date.today())
+                luogo = c6.text_input("Luogo / Sede")
 
-                note = st.text_area("Note / Programma")
-                if st.form_submit_button("Salva nel Calendario", type="primary"):
+                note = st.text_area("Descrizione / Note per i volontari")
+                if st.form_submit_button("Pubblica sul Calendario", type="primary"):
                     if titolo:
                         supabase.table("missioni_eventi").insert({
                             "titolo": titolo.strip(),
@@ -919,26 +928,102 @@ elif scelta == "Calendario Eventi":
                             "categoria_missione": "Evento",
                             "data_inizio": str(d_inizio),
                             "data_fine": str(d_fine),
+                            "ora_inizio": str(o_inizio)[:5],
                             "luogo": luogo.strip(),
-                            "note_report": note
+                            "note_report": note,
+                            "stato_missione": "Da fare"
                         }).execute()
-                        st.success("Evento salvato!")
+                        st.success("Evento pubblicato sul calendario!")
+                        st.rerun()
+                    else:
+                        st.warning("Inserisci almeno il titolo dell'evento.")
+
+    # --- FILTRO VISUALIZZAZIONE ---
+    vista_cal = st.radio("Visualizza:", ["Prossimi Eventi e Programmate", "Storico Completo"], horizontal=True)
+    eventi_cal = supabase.table("missioni_eventi").select("*").order("data_inizio", desc=False).execute().data
+
+    if vista_cal == "Storico Completo":
+        eventi_cal = list(reversed(eventi_cal))
+
+    if eventi_cal:
+        oggi_str = str(date.today())
+        trovati = 0
+
+        for ev in eventi_cal:
+            data_ev_fine = (ev.get("data_fine") or ev["data_inizio"])[:10]
+            if vista_cal == "Prossimi Eventi e Programmate" and data_ev_fine < oggi_str:
+                continue
+
+            trovati += 1
+            cat = ev.get("categoria_missione") or "Evento"
+            num_p = f"N° {ev['numero_missione']} — " if ev.get("numero_missione") else ""
+            ora_txt = f" ore {ev['ora_inizio'][:5]}" if ev.get("ora_inizio") else ""
+
+            presenti_ids = list(ev.get("adesioni_presenti") or [])
+            assenti_ids = list(ev.get("adesioni_assenti") or [])
+
+            # Per le missioni programmate include anche i volontari già convocati
+            if cat == "Programmata":
+                for vid in (ev.get("volontari_ids") or []):
+                    if vid not in presenti_ids and vid not in assenti_ids:
+                        presenti_ids.append(vid)
+
+            with st.container(border=True):
+                col_e1, col_e2 = st.columns([3.5, 1.5])
+
+                with col_e1:
+                    st.markdown(f"### [{ev['tipo']}] {num_p}{ev['titolo']}")
+                    st.write(f"📍 **Luogo:** {ev.get('luogo') or 'Sede / Da definire'} | 🗓️ **Data:** {ev['data_inizio'][:10]}{ora_txt} (fino al {data_ev_fine})")
+                    if ev.get("note_report"):
+                        st.write(f"📝 *Note:* {ev['note_report']}")
+
+                    nomi_pres = [mappa_nomi_cal.get(uid, "Volontario") for uid in presenti_ids]
+                    nomi_ass = [mappa_nomi_cal.get(uid, "Volontario") for uid in assenti_ids]
+
+                    st.markdown(f"🟢 **Presenti ({len(nomi_pres)}):** {', '.join(nomi_pres) if nomi_pres else 'Nessuna conferma ancora'}")
+                    if nomi_ass:
+                        st.caption(f"🔴 Assenti ({len(nomi_ass)}): {', '.join(nomi_ass)}")
+
+                with col_e2:
+                    st.markdown("**La tua disponibilità:**")
+                    if mio_id in presenti_ids:
+                        st.success("Sei segnato PRESENTE")
+                    elif mio_id in assenti_ids:
+                        st.error("Sei segnato ASSENTE")
+                    else:
+                        st.info("In attesa di risposta")
+
+                    b_pres, b_ass = st.columns(2)
+                    if b_pres.button("✅ Ci sono", key=f"pres_{ev['id']}", use_container_width=True):
+                        if mio_id not in presenti_ids:
+                            presenti_ids.append(mio_id)
+                        if mio_id in assenti_ids:
+                            assenti_ids.remove(mio_id)
+                        supabase.table("missioni_eventi").update({
+                            "adesioni_presenti": presenti_ids,
+                            "adesioni_assenti": assenti_ids
+                        }).eq("id", ev["id"]).execute()
                         st.rerun()
 
-    eventi_cal = supabase.table("missioni_eventi").select("*").order("data_inizio", desc=True).execute().data
-    if eventi_cal:
-        for ev in eventi_cal:
-            with st.container(border=True):
-                col_e1, col_e2 = st.columns([4, 1])
-                num_p = f"N° {ev['numero_missione']} — " if ev.get("numero_missione") else ""
-                col_e1.markdown(f"### [{ev['tipo']}] {num_p}{ev['titolo']}")
-                col_e1.write(f"📍 **Luogo:** {ev.get('luogo') or 'Non specificato'} | 🗓️ **Dal:** {ev['data_inizio'][:10]} **al:** {(ev.get('data_fine') or ev['data_inizio'])[:10]}")
-                if ev.get("note_report"):
-                    col_e1.write(f"📝 *Note:* {ev['note_report']}")
-                if is_admin:
-                    if col_e2.button("Elimina", key=f"del_ev_{ev['id']}"):
-                        supabase.table("missioni_eventi").delete().eq("id", ev["id"]).execute()
+                    if b_ass.button("❌ Assente", key=f"ass_{ev['id']}", use_container_width=True):
+                        if mio_id not in assenti_ids:
+                            assenti_ids.append(mio_id)
+                        if mio_id in presenti_ids:
+                            presenti_ids.remove(mio_id)
+                        supabase.table("missioni_eventi").update({
+                            "adesioni_presenti": presenti_ids,
+                            "adesioni_assenti": assenti_ids
+                        }).eq("id", ev["id"]).execute()
                         st.rerun()
+
+                    if is_admin:
+                        st.divider()
+                        if st.button("🗑️ Elimina", key=f"del_ev_{ev['id']}", use_container_width=True):
+                            supabase.table("missioni_eventi").delete().eq("id", ev["id"]).execute()
+                            st.rerun()
+
+        if trovati == 0:
+            st.info("Nessun evento futuro in programma. Passa a 'Storico Completo' per vedere quelli passati.")
     else:
         st.info("Nessun evento nel calendario.")
 

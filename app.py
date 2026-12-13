@@ -70,7 +70,7 @@ with st.sidebar:
     st.info(f"**{profilo.get('nome', '')} {profilo.get('cognome', '')}**\n\nLivello: `{ruolo.upper()}`")
     
     voci_menu = ["Anagrafica Volontari", "Mezzi e Attrezzature", "Missioni", "Calendario Eventi"]
-    if is_caposquadra:
+    if is_admin:
         voci_menu.append("Grafici e Report")
         
     scelta = st.radio("Navigazione", voci_menu)

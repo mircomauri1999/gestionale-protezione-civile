@@ -1244,7 +1244,7 @@ elif scelta == "Calendario Eventi":
 
     eventi_cal = supabase.table("missioni_eventi").select("*").eq("gruppo", mio_gruppo).order("data_inizio", desc=False).execute().data
 
-mesi_italiano = [
+    mesi_italiano = [
 
     st.subheader(f"🗓️ {mese_cal_nome} {anno_cal_num}")
     st.caption("Legenda: 🔴 Emergenza | 🟡 Missione Programmata | 🔵 Evento / Esercitazione / Riunione")

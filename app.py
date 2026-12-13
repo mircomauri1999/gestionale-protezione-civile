@@ -1660,10 +1660,11 @@ elif scelta == "Calendario Eventi":
                 with col_e1:
                     st.markdown(f"### [{ev['tipo']}] {num_p}{ev['titolo']}")
                     st.write(f"📍 **Luogo:** {ev.get('luogo') or 'Sede / Da definire'} | 🗓️ **Dal:** {ev['data_inizio'][:10]}{ora_txt} **al:** {data_ev_fine}")
-                     if ev.get("luogo"):
+                    if ev.get("luogo"):
                         import urllib.parse
-                        dest_url = urllib.parse.quote(m_ev["luogo"])
+                        dest_url = urllib.parse.quote(ev["luogo"])
                         st.link_button("🗺️ Apri Navigatore", f"https://google.com{dest_url}")
+
                    
                     if ev.get("note_report"):
                         st.write(f"📝 *Note:* {ev['note_report']}")

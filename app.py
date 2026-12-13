@@ -35,6 +35,158 @@ def calcola_stato_scadenza(data_str):
         return f"🟠 Tra {giorni} gg ({data_str})"
     return f"🟢 Valida ({data_str})"
 
+def genera_pdf_missione(m_ev, gruppo_nome, mappa_volontari, lista_volontari_completa):
+    from fpdf import FPDF
+
+    class PDF(FPDF):
+        def header(self):
+            # Intestazione istituzionale Blu e Gialla
+            self.set_fill_color(30, 58, 138)
+            self.rect(0, 0, 210, 26, 'F')
+            self.set_fill_color(250, 204, 21)
+            self.rect(0, 26, 210, 2, 'F')
+
+            self.set_y(7)
+            self.set_font("helvetica", "B", 14)
+            self.set_text_color(250, 204, 21)
+            self.cell(0, 6, f"PROTEZIONE CIVILE - GRUPPO DI {gruppo_nome.upper()}", align="C", ln=True)
+            self.set_font("helvetica", "", 9)
+            self.set_text_color(255, 255, 255)
+            self.cell(0, 6, "RAPPORTO DI INTERVENTO E REGISTRO PRESENZE OPERATIVE", align="C", ln=True)
+            self.ln(10)
+
+        def footer(self):
+            self.set_y(-15)
+            self.set_font("helvetica", "I", 8)
+            self.set_text_color(120, 120, 120)
+            self.cell(0, 10, f"Documento generato dal Gestionale Protezione Civile ({gruppo_nome}) - Pagina {self.page_no()}", align="C")
+
+    def pulisci_testo(txt):
+        if not txt:
+            return "-"
+        return str(txt).encode("latin-1", "replace").decode("latin-1")
+
+    pdf = PDF()
+    pdf.add_page()
+    pdf.set_auto_page_break(auto=True, margin=20)
+
+    cat = m_ev.get("categoria_missione") or "Istantanea"
+    num_str = f"N. {m_ev['numero_missione']} - " if cat == "Programmata" and m_ev.get("numero_missione") else ""
+    stato_str = "CHIUSO" if cat == "Istantanea" else (m_ev.get("stato_missione") or "DA FARE").upper()
+
+    # Titolo Missione
+    pdf.set_font("helvetica", "B", 13)
+    pdf.set_text_color(15, 23, 42)
+    pdf.cell(0, 8, pulisci_testo(f"[{cat.upper()}] {num_str}{m_ev['titolo']}"), ln=True)
+    pdf.ln(2)
+
+    # Riquadro Dati Principali
+    pdf.set_font("helvetica", "B", 10)
+    pdf.set_fill_color(241, 245, 249)
+    pdf.cell(45, 7, "Stato Servizio:", border=1, fill=True)
+    pdf.set_font("helvetica", "", 10)
+    pdf.cell(145, 7, pulisci_testo(stato_str), border=1, ln=True)
+
+    pdf.set_font("helvetica", "B", 10)
+    pdf.cell(45, 7, "Luogo / Comune:", border=1, fill=True)
+    pdf.set_font("helvetica", "", 10)
+    pdf.cell(145, 7, pulisci_testo(m_ev.get("luogo")), border=1, ln=True)
+
+    d_ini = m_ev["data_inizio"][:10]
+    d_fin = (m_ev.get("data_fine") or m_ev["data_inizio"])[:10]
+    o_ini = (m_ev.get("ora_inizio") or "--:--")[:5]
+    o_fin = (m_ev.get("ora_fine") or "--:--")[:5]
+
+    pdf.set_font("helvetica", "B", 10)
+    pdf.cell(45, 7, "Data e Orario:", border=1, fill=True)
+    pdf.set_font("helvetica", "", 10)
+    pdf.cell(145, 7, pulisci_testo(f"Dal {d_ini} ({o_ini}) al {d_fin} ({o_fin})"), border=1, ln=True)
+
+    pdf.set_font("helvetica", "B", 10)
+    pdf.cell(45, 7, "Attivita Svolta:", border=1, fill=True)
+    pdf.set_font("helvetica", "", 10)
+    pdf.cell(145, 7, pulisci_testo(m_ev.get("tipo_attivita")), border=1, ln=True)
+
+    capo_nome = mappa_volontari.get(m_ev.get("caposquadra_id"), "Non assegnato")
+    pdf.set_font("helvetica", "B", 10)
+    pdf.cell(45, 7, "Caposquadra:", border=1, fill=True)
+    pdf.set_font("helvetica", "", 10)
+    pdf.cell(145, 7, pulisci_testo(capo_nome), border=1, ln=True)
+
+    if cat == "Programmata":
+        pos_str = ", ".join(m_ev.get("pos_selezionati") or []) or "Nessuno"
+        pdf.set_font("helvetica", "B", 10)
+        pdf.cell(45, 7, "POS Impiegati:", border=1, fill=True)
+        pdf.set_font("helvetica", "", 10)
+        pdf.cell(145, 7, pulisci_testo(pos_str), border=1, ln=True)
+
+        autisti_dict = m_ev.get("autisti_mezzi") or {}
+        if autisti_dict:
+            aut_str = " | ".join([f"{mezzo}: {aut}" for mezzo, aut in autisti_dict.items()])
+            pdf.set_font("helvetica", "B", 10)
+            pdf.cell(45, 7, "Mezzi e Autisti:", border=1, fill=True)
+            pdf.set_font("helvetica", "", 10)
+            pdf.multi_cell(145, 7, pulisci_testo(aut_str), border=1)
+
+    pdf.ln(6)
+
+    # Tabella Volontari Presenti
+    pdf.set_font("helvetica", "B", 11)
+    pdf.set_text_color(30, 58, 138)
+    ids_presenti = m_ev.get("volontari_ids") or []
+    pdf.cell(0, 8, f"ELENCO VOLONTARI PRESENTI ({len(ids_presenti)})", ln=True)
+
+    pdf.set_font("helvetica", "B", 9)
+    pdf.set_fill_color(30, 58, 138)
+    pdf.set_text_color(255, 255, 255)
+    pdf.cell(12, 7, "N.", border=1, fill=True, align="C")
+    pdf.cell(78, 7, "Cognome e Nome", border=1, fill=True)
+    pdf.cell(50, 7, "Codice Fiscale", border=1, fill=True)
+    pdf.cell(50, 7, "Qualifica / Ruolo", border=1, fill=True, ln=True)
+
+    pdf.set_font("helvetica", "", 9)
+    pdf.set_text_color(15, 23, 42)
+    mappa_dettagli = {v["id"]: v for v in lista_volontari_completa}
+
+    if not ids_presenti:
+        pdf.cell(190, 7, "Nessun volontario registrato.", border=1, ln=True, align="C")
+    else:
+        for idx, vid in enumerate(ids_presenti, start=1):
+            v_info = mappa_dettagli.get(vid, {})
+            nome_c = f"{v_info.get('cognome', '')} {v_info.get('nome', '')}".strip() or mappa_volontari.get(vid, "Volontario")
+            cf_v = v_info.get("codice_fiscale") or "-"
+            ruolo_v = (v_info.get("ruolo") or "volontario").upper()
+
+            pdf.cell(12, 7, str(idx), border=1, align="C")
+            pdf.cell(78, 7, pulisci_testo(nome_c), border=1)
+            pdf.cell(50, 7, pulisci_testo(cf_v), border=1)
+            pdf.cell(50, 7, pulisci_testo(ruolo_v), border=1, ln=True)
+
+    pdf.ln(6)
+
+    # Note Operative
+    pdf.set_font("helvetica", "B", 10)
+    pdf.set_text_color(30, 58, 138)
+    pdf.cell(0, 7, "NOTE OPERATIVE / RELAZIONE DI SERVIZIO:", ln=True)
+    pdf.set_font("helvetica", "", 9.5)
+    pdf.set_text_color(15, 23, 42)
+    pdf.multi_cell(190, 6, pulisci_testo(m_ev.get("note_report") or "Nessuna nota particolare segnalata."), border=1)
+
+    pdf.ln(14)
+
+    # Spazio Firme
+    pdf.set_font("helvetica", "B", 9.5)
+    pdf.cell(90, 6, "Firma del Caposquadra Responsabile", align="C")
+    pdf.cell(10, 6, "")
+    pdf.cell(90, 6, "Visto del Coordinatore / Sindaco", align="C", ln=True)
+    pdf.ln(8)
+    pdf.cell(90, 6, "___________________________________", align="C")
+    pdf.cell(10, 6, "")
+    pdf.cell(90, 6, "___________________________________", align="C", ln=True)
+
+    return bytes(pdf.output())
+
+
 def banner_feste_e_auguri():
     oggi = date.today()
     # Periodo Natalizio (8 Dicembre - 6 Gennaio)
@@ -1416,6 +1568,26 @@ elif scelta == "Missioni":
 
                     if m_ev.get("note_report"):
                         st.caption(f"📝 Note: {m_ev['note_report']}")
+
+                with col_m2:
+                    pdf_bytes = genera_pdf_missione(m_ev, mio_gruppo, mappa_vol, volontari_all)
+                    nome_file_pdf = f"Missione_{mio_gruppo}_{m_ev['data_inizio'][:10]}_{m_ev['titolo'][:15].replace(' ', '_')}.pdf"
+                    st.download_button(
+                        label="📄 Scarica PDF",
+                        data=pdf_bytes,
+                        file_name=nome_file_pdf,
+                        mime="application/pdf",
+                        key=f"pdf_m_{m_ev['id']}",
+                        use_container_width=True
+                    )
+                    if puo_missioni_prog and cat == "Programmata" and stato_m_att == "Da fare":
+                        if st.button("✅ Chiudi e Verifica Presenze", key=f"close_btn_{m_ev['id']}", type="primary", use_container_width=True):
+                            dialog_chiudi_missione(m_ev)
+                    if is_admin:
+                        if st.button("🗑️ Elimina", key=f"del_m_{m_ev['id']}", use_container_width=True):
+                            supabase.table("missioni_eventi").delete().eq("id", m_ev["id"]).execute()
+                            st.rerun()
+
 
                 with col_m2:
                     if puo_missioni_prog and cat == "Programmata" and stato_m_att == "Da fare":

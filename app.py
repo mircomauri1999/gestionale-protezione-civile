@@ -54,8 +54,9 @@ if st.session_state.user is None:
                         login_email = f"{login_email}@pc.local"
 
                     res = supabase.auth.sign_in_with_password({"email": login_email, "password": password})
+                    res = supabase.auth.sign_in_with_password({"email": login_email, "password": password})
                     st.session_state.user = res.user
-                    st.session_state.profilo = carica_profilo(res.user.id)
+                    st.session_state.profilo = carica_profilo(res.user.id, res.session)
                     st.rerun()
                 except Exception:
                     st.error("Nome utente o password non validi.")

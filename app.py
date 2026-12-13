@@ -5,26 +5,19 @@ from datetime import datetime, date
 
 st.set_page_config(page_title="Gestionale Protezione Civile", page_icon="🛡️", layout="wide")
 
-@st.cache_resource
-def init_connection() -> Client:
-    url = st.secrets["SUPABASE_URL"]
-    key = st.secrets["SUPABASE_KEY"]
-    return create_client(url, key)
+# Crea un client isolato per la sessione corrente (evita conflitti tra utenti diversi)
+if "supabase_client" not in st.session_state:
+    st.session_state.supabase_client = create_client(
+        st.secrets["SUPABASE_URL"],
+        st.secrets["SUPABASE_KEY"]
+    )
 
-supabase = init_connection()
+supabase: Client = st.session_state.supabase_client
 
 if "user" not in st.session_state:
     st.session_state.user = None
 if "profilo" not in st.session_state:
     st.session_state.profilo = None
-
-def carica_profilo(user_id, sessione=None):
-    if sessione:
-        supabase.postgrest.auth(sessione.access_token)
-    res = supabase.table("volontari").select("*").eq("id", user_id).execute()
-    if res.data:
-        return res.data[0]
-    return {"nome": "Utente", "cognome": "", "ruolo": "volontario"}
 
 def calcola_stato_scadenza(data_str):
     if not data_str:
@@ -48,16 +41,26 @@ if st.session_state.user is None:
             submit = st.form_submit_button("Accedi", use_container_width=True, type="primary")
             if submit:
                 try:
-                    # Aggiunge il dominio interno se non presente
                     login_email = nome_utente.strip().lower()
                     if "@" not in login_email:
                         login_email = f"{login_email}@pc.local"
 
-                    res = supabase.auth.sign_in_with_password({"email": login_email, "password": password})
-                    res = supabase.auth.sign_in_with_password({"email": login_email, "password": password})
-                    st.session_state.user = res.user
-                    st.session_state.profilo = carica_profilo(res.user.id, res.session)
-                    st.rerun()
+                    # Crea una nuova istanza pulita per il login
+                    client_login = create_client(st.secrets["SUPABASE_URL"], st.secrets["SUPABASE_KEY"])
+                    res = client_login.auth.sign_in_with_password({"email": login_email, "password": password})
+
+                    if res.user and res.session:
+                        client_login.postgrest.auth(res.session.access_token)
+                        st.session_state.supabase_client = client_login
+                        st.session_state.user = res.user
+
+                        # Legge immediatamente i dati del profilo con il nuovo token attivo
+                        prof_res = client_login.table("volontari").select("*").eq("id", res.user.id).execute()
+                        if prof_res.data:
+                            st.session_state.profilo = prof_res.data[0]
+                        else:
+                            st.session_state.profilo = {"nome": nome_utente, "cognome": "", "ruolo": "volontario"}
+                        st.rerun()
                 except Exception:
                     st.error("Nome utente o password non validi.")
     st.stop()
@@ -82,6 +85,8 @@ with st.sidebar:
         supabase.auth.sign_out()
         st.session_state.user = None
         st.session_state.profilo = None
+        if "supabase_client" in st.session_state:
+            del st.session_state.supabase_client
         st.rerun()
 
 # ==========================================

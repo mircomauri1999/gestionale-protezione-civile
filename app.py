@@ -51,11 +51,11 @@ def banner_feste_e_auguri():
         if "neve_mostrata" not in st.session_state:
             st.snow()
             st.session_state.neve_mostrata = True
-    # Capodanno / Epifania o altre ricorrenze
-    elif oggi.month == 4 and oggi.day in:
-        st.info("🇮🇹 **Buon 25 Aprile** a tutto il gruppo!")
-    elif oggi.month == 6 and oggi.day == 2:
-        st.info("🇮🇹 **Buona Festa della Repubblica** a tutti i volontari!")
+        # Capodanno / Epifania o altre ricorrenze
+        elif oggi.month == 4 and oggi.day in:
+            st.info("🇮🇹 **Buon 25 Aprile** a tutto il gruppo!")
+        elif oggi.month == 6 and oggi.day == 2:
+            st.info("🇮🇹 **Buona Festa della Repubblica** a tutti i volontari!")
 
 # --- SCHERMATA DI LOGIN ---
 if st.session_state.user is None:

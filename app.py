@@ -1634,6 +1634,81 @@ elif scelta == "Calendario Eventi":
                         st.success("Evento pubblicato!")
                         st.rerun()
 
+        with st.expander("📤 Importa Eventi da File CSV (Excel)", expanded=False):
+            st.write(f"Carica un file CSV (separatore `;` o `,`) per pianificare più eventi contemporaneamente nel calendario di **{mio_gruppo}**.")
+
+            modello_ev_csv = (
+                "titolo;tipo;data_inizio;ora_inizio;data_fine;ora_fine;luogo;note\n"
+                "Esercitazione Idrogeologica;Esercitazione;2027-03-15;08:30;2027-03-15;13:00;Parco Comunale, Vizzolo;Portare DPI completi\n"
+                "Riunione Operativa Mensile;Riunione;2027-03-25;21:00;2027-03-25;23:00;Sede Protezione Civile;Ordine del giorno: turni estivi\n"
+            ).encode("utf-8-sig")
+
+            st.download_button(
+                label="📥 Scarica Modello CSV Eventi",
+                data=modello_ev_csv,
+                file_name="modello_importazione_eventi.csv",
+                mime="text/csv"
+            )
+
+            file_ev_csv = st.file_uploader("Carica il file CSV compilato", type=["csv"], key="upload_csv_eventi")
+            if file_ev_csv is not None:
+                try:
+                    try:
+                        df_ev = pd.read_csv(file_ev_csv, sep=None, engine="python", dtype=str, encoding="utf-8-sig").fillna("")
+                    except UnicodeDecodeError:
+                        file_ev_csv.seek(0)
+                        df_ev = pd.read_csv(file_ev_csv, sep=None, engine="python", dtype=str, encoding="latin-1").fillna("")
+
+                    st.write("Anteprima eventi rilevati:", df_ev[["titolo", "tipo", "data_inizio", "ora_inizio", "luogo"]].head())
+
+                    if st.button("🚀 Avvia Importazione Eventi", type="primary"):
+                        importati_ev = 0
+                        errori_ev = []
+                        tipi_validi = ["Esercitazione", "Riunione", "Manutenzione", "Corso / Formazione", "Altro"]
+
+                        for idx, row in df_ev.iterrows():
+                            titolo_r = row.get("titolo", "").strip()
+                            d_ini_r = row.get("data_inizio", "").strip()
+
+                            if not (titolo_r and d_ini_r):
+                                errori_ev.append(f"Riga {idx+2}: titolo o data_inizio mancanti.")
+                                continue
+
+                            tipo_r = row.get("tipo", "Altro").strip()
+                            if tipo_r not in tipi_validi:
+                                tipo_r = "Altro"
+
+                            d_fin_r = row.get("data_fine", "").strip() or d_ini_r
+                            o_ini_r = row.get("ora_inizio", "").strip()[:5] or None
+                            o_fin_r = row.get("ora_fine", "").strip()[:5] or None
+
+                            try:
+                                supabase.table("missioni_eventi").insert({
+                                    "gruppo": mio_gruppo,
+                                    "titolo": titolo_r,
+                                    "tipo": tipo_r,
+                                    "categoria_missione": "Evento",
+                                    "data_inizio": d_ini_r,
+                                    "data_fine": d_fin_r,
+                                    "ora_inizio": o_ini_r,
+                                    "ora_fine": o_fin_r,
+                                    "luogo": row.get("luogo", "").strip(),
+                                    "note_report": row.get("note", "").strip(),
+                                    "stato_missione": "Da fare"
+                                }).execute()
+                                importati_ev += 1
+                            except Exception as ex_ev:
+                                errori_ev.append(f"Riga {idx+2} ({titolo_r}): {ex_ev}")
+
+                        st.success(f"Importati {importati_ev} eventi nel calendario di {mio_gruppo}!")
+                        if errori_ev:
+                            st.warning("Alcune righe non sono state importate:")
+                            for err in errori_ev:
+                                st.write(f"- {err}")
+                        if importati_ev > 0:
+                            st.rerun()
+                except Exception as e_ev:
+                    st.error(f"Errore lettura CSV: {e_ev}")
 
     eventi_cal = supabase.table("missioni_eventi").select("*").eq("gruppo", mio_gruppo).order("data_inizio", desc=False).execute().data
 

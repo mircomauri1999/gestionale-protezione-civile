@@ -634,51 +634,53 @@ if scelta == "Anagrafica Volontari":
             vol_scelto = opzioni_vol.get(vol_scelto_nome, volontari_data[0])
             vol_scelto_id = vol_scelto["id"]
 
-        if is_caposquadra or puo_anagrafica or (vol_scelto_id == st.session_state.user.id):
-            st.subheader(f"🪪 Documenti Allegati di {vol_scelto_nome}")
-            cdoc1, cdoc2 = st.columns(2)
-            with cdoc1:
-                if vol_scelto.get("foto_patente_path"):
-                    signed_pat = supabase.storage.from_("documenti-volontari").create_signed_url(vol_scelto["foto_patente_path"], 60)
-                    st.image(signed_pat["signedURL"], caption=f"Patente ({vol_scelto.get('categoria_patente') or 'N/D'})", use_container_width=True)
-                else:
-                    st.info("Nessuna foto patente caricata.")
-            with cdoc2:
-                if vol_scelto.get("foto_ci_path"):
-                    signed_ci = supabase.storage.from_("documenti-volontari").create_signed_url(vol_scelto["foto_ci_path"], 60)
-                    st.image(signed_ci["signedURL"], caption="Carta d'Identità", use_container_width=True)
-                else:
-                    st.info("Nessuna foto Carta d'Identità caricata.")
+            if is_caposquadra or puo_anagrafica or (vol_scelto_id == st.session_state.user.id):
+                st.subheader(f"🪪 Documenti Allegati di {vol_scelto_nome}")
+                cdoc1, cdoc2 = st.columns(2)
+                with cdoc1:
+                    if vol_scelto.get("foto_patente_path"):
+                        signed_pat = supabase.storage.from_("documenti-volontari").create_signed_url(vol_scelto["foto_patente_path"], 60)
+                        st.image(signed_pat["signedURL"], caption=f"Patente ({vol_scelto.get('categoria_patente') or 'N/D'})", use_container_width=True)
+                    else:
+                        st.info("Nessuna foto patente caricata.")
+                with cdoc2:
+                    if vol_scelto.get("foto_ci_path"):
+                        signed_ci = supabase.storage.from_("documenti-volontari").create_signed_url(vol_scelto["foto_ci_path"], 60)
+                        st.image(signed_ci["signedURL"], caption="Carta d'Identità", use_container_width=True)
+                    else:
+                        st.info("Nessuna foto Carta d'Identità caricata.")
 
-        st.subheader(f"🎓 Corsi e Attestati di {vol_scelto_nome}")
-        if puo_anagrafica:
-            with st.form("nuovo_corso", clear_on_submit=True):
-                cc1, cc2, cc3, cc4 = st.columns([2, 1, 1, 1])
-                corso = cc1.text_input("Nome Corso (es. Antincendio, Patente C)")
-                d_cons = cc2.date_input("Data Conseguimento", value=None)
-                d_scad = cc3.date_input("Data Scadenza", value=None)
-                if cc4.form_submit_button("Aggiungi Corso", use_container_width=True):
-                    if corso:
-                        supabase.table("attestati").insert({
-                            "volontario_id": vol_scelto_id,
-                            "nome_corso": corso,
-                            "data_conseguimento": str(d_cons) if d_cons else None,
-                            "data_scadenza": str(d_scad) if d_scad else None
-                        }).execute()
-                        st.success("Attestato aggiunto!")
-                        st.rerun()
+            st.subheader(f"🎓 Corsi e Attestati di {vol_scelto_nome}")
+            if puo_anagrafica:
+                with st.form("nuovo_corso", clear_on_submit=True):
+                    cc1, cc2, cc3, cc4 = st.columns([2, 1, 1, 1])
+                    corso = cc1.text_input("Nome Corso (es. Antincendio, Patente C)")
+                    d_cons = cc2.date_input("Data Conseguimento", value=None)
+                    d_scad = cc3.date_input("Data Scadenza", value=None)
+                    if cc4.form_submit_button("Aggiungi Corso", use_container_width=True):
+                        if corso:
+                            supabase.table("attestati").insert({
+                                "volontario_id": vol_scelto_id,
+                                "nome_corso": corso,
+                                "data_conseguimento": str(d_cons) if d_cons else None,
+                                "data_scadenza": str(d_scad) if d_scad else None
+                            }).execute()
+                            st.success("Attestato aggiunto!")
+                            st.rerun()
 
-        att_vol = [a for a in attestati_data if a["volontario_id"] == vol_scelto_id]
-        if not att_vol:
-            st.info("Nessun attestato registrato per questo volontario.")
+            att_vol = [a for a in attestati_data if a["volontario_id"] == vol_scelto_id]
+            if not att_vol:
+                st.info("Nessun attestato registrato per questo volontario.")
+            else:
+                for a in att_vol:
+                    col_a, col_b = st.columns([4, 1])
+                    col_a.write(f"**{a['nome_corso']}** — {calcola_stato_scadenza(a.get('data_scadenza'))}")
+                    if puo_anagrafica:
+                        if col_b.button("Elimina", key=f"del_att_{a['id']}"):
+                            supabase.table("attestati").delete().eq("id", a["id"]).execute()
+                            st.rerun()
         else:
-            for a in att_vol:
-                col_a, col_b = st.columns([4, 1])
-                col_a.write(f"**{a['nome_corso']}** — {calcola_stato_scadenza(a.get('data_scadenza'))}")
-                if puo_anagrafica:
-                    if col_b.button("Elimina", key=f"del_att_{a['id']}"):
-                        supabase.table("attestati").delete().eq("id", a["id"]).execute()
-                        st.rerun()
+            st.info(f"Nessun volontario registrato nel gruppo {mio_gruppo}. Usa i moduli qui sopra o importa un CSV.")
 
 # ==========================================
 # 2. MEZZI E ATTREZZATURE

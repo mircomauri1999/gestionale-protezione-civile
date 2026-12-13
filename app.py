@@ -1587,16 +1587,6 @@ elif scelta == "Missioni":
                         if st.button("🗑️ Elimina", key=f"del_m_{m_ev['id']}", use_container_width=True):
                             supabase.table("missioni_eventi").delete().eq("id", m_ev["id"]).execute()
                             st.rerun()
-
-
-                with col_m2:
-                    if puo_missioni_prog and cat == "Programmata" and stato_m_att == "Da fare":
-                        if st.button("✅ Chiudi e Verifica Presenze", key=f"close_btn_{m_ev['id']}", type="primary"):
-                            dialog_chiudi_missione(m_ev)
-                    if is_admin:
-                        if st.button("🗑️ Elimina", key=f"del_m_{m_ev['id']}"):
-                            supabase.table("missioni_eventi").delete().eq("id", m_ev["id"]).execute()
-                            st.rerun()
     else:
         st.info("Nessuna missione registrata per questo gruppo.")
 

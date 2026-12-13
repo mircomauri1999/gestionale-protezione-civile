@@ -430,11 +430,13 @@ if scelta == "Anagrafica Volontari":
                                 "categoria_patente": m_cat_pat.strip().upper(),
                                 "scadenza_patente": str(m_scad_pat) if m_scad_pat else None,
                                 "ruolo": m_ruolo,
+                                "gruppo": m_gruppo_finale,
                                 "gruppo_sanguigno": m_sangue.strip(),
                                 "allergie_intolleranze": m_allergie.strip(),
                                 "stato_operativo": m_stato,
                                 "data_ultima_attivita": str(m_ult_att) if m_ult_att else None
                             }
+
                             if m_file_pat:
                                 aggiornamenti["foto_patente_path"] = carica_documento_storage(m_file_pat, v_mod["id"], "patente")
                             if m_file_ci:

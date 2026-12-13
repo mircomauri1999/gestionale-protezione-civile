@@ -945,7 +945,7 @@ elif scelta == "Calendario Eventi":
 # ==========================================
 # 5. GRAFICI E REPORT (Admin e Caposquadra)
 # ==========================================
-elif scelta == "Grafici e Report":
+elif scelta == "Grafici e Report" and is_admin:
     st.header("📊 Report Interventi e Calendario Presenze")
 
     vol_all = supabase.table("volontari").select("*").order("cognome").execute().data

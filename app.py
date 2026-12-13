@@ -373,97 +373,245 @@ if scelta == "Anagrafica Volontari":
 # 2. MEZZI E ATTREZZATURE
 # ==========================================
 elif scelta == "Mezzi e Attrezzature":
-    st.header("🚒 Mezzi e Attrezzature")
-    
-    # Aggiunta nuovo mezzo (Admin e Caposquadra)
-    if is_caposquadra:
-        with st.expander("➕ Aggiungi Nuovo Mezzo o Attrezzatura"):
-            with st.form("nuovo_mezzo", clear_on_submit=True):
-                c1, c2, c3 = st.columns(3)
-                nome_m = c1.text_input("Nome Mezzo / Attrezzatura * (es. Pick-up Hilux)")
-                targa = c2.text_input("Targa / Matricola").upper()
-                tipo_m = c3.selectbox("Tipo", ["Veicolo", "Attrezzatura", "Motopompa", "Gruppo Elettrogeno", "Altro"])
-                
-                c4, c5, c6, c7 = st.columns(4)
-                km = c4.number_input("Km / Ore attuali", min_value=0, step=10)
-                scad_rev = c5.date_input("Scadenza Revisione", value=None)
-                scad_ass = c6.date_input("Scadenza Assicurazione", value=None)
-                stato_m = c7.selectbox("Stato", ["Operativo", "In manutenzione", "Fuori servizio"])
-                
-                if st.form_submit_button("Salva Mezzo", type="primary"):
-                    if nome_m:
-                        supabase.table("mezzi_attrezzature").insert({
-                            "nome": nome_m, "targa_matricola": targa, "tipo": tipo_m,
-                            "km_attuali": km,
-                            "scadenza_revisione": str(scad_rev) if scad_rev else None,
-                            "scadenza_assicurazione": str(scad_ass) if scad_ass else None,
-                            "stato": stato_m
-                        }).execute()
-                        st.success("Mezzo registrato!")
-                        st.rerun()
+    st.header("🚒 Anagrafica Mezzi e Attrezzature")
 
-    mezzi = supabase.table("mezzi_attrezzature").select("*").order("nome").execute().data
+    mezzi = supabase.table("mezzi_attrezzature").select("*").order("pos_gruppo").execute().data
     anomalie = supabase.table("anomalie_mezzi").select("*").order("data_segnalazione", desc=True).execute().data
 
+    # --- BANNER ALERT SCADENZE IMMINENTI O SCADUTE ---
+    avvisi_scadenze = []
+    for m in mezzi:
+        etichetta = f"{m.get('marca_modello') or m.get('nome')} ({m.get('targa_matricola') or 'N/D'})"
+        controlli = [
+            ("Revisione", m.get("scadenza_revisione")),
+            ("Assicurazione", m.get("scadenza_assicurazione")),
+            ("Bollo", m.get("scadenza_bollo")),
+            ("Manutenzione", m.get("prossima_manutenzione"))
+        ]
+        for nome_scad, data_scad in controlli:
+            if data_scad:
+                gg = (datetime.strptime(data_scad, "%Y-%m-%d").date() - date.today()).days
+                if gg < 0:
+                    avvisi_scadenze.append(f"🔴 **SCADUTA** {nome_scad} su **{etichetta}** (il {data_scad})")
+                elif gg <= 30:
+                    avvisi_scadenze.append(f"🟠 **In scadenza tra {gg} gg** {nome_scad} su **{etichetta}** ({data_scad})")
+
+    if avvisi_scadenze:
+        with st.expander(f"🚨 ATTENZIONE: {len(avvisi_scadenze)} Scadenze da verificare!", expanded=True):
+            for avv in avvisi_scadenze:
+                st.markdown(avv)
+
+    # --- PANNELLI ADMIN E CAPOSQUADRA (CREAZIONE E MODIFICA) ---
+    if is_caposquadra:
+        col_m1, col_m2 = st.columns(2)
+        
+        # 1. INSERIMENTO NUOVO MEZZO O ATTREZZATURA
+        with col_m1:
+            with st.expander("➕ Aggiungi Mezzo / Attrezzatura", expanded=False):
+                # La scelta della tipologia sta fuori dal form così i campi si adattano subito
+                tipo_scelto = st.radio("Seleziona Tipologia *", ["Mezzo", "Attrezzatura"], horizontal=True, key="tipo_nuovo_m")
+                
+                with st.form("nuovo_mezzo", clear_on_submit=True):
+                    c1, c2 = st.columns(2)
+                    marca_mod = c1.text_input("Marca e Modello * (es. Toyota Hilux / Honda EU22i)")
+                    matricola = c2.text_input("Targa / N° Matricola *").upper()
+                    
+                    c3, c4 = st.columns(2)
+                    pos_gruppo = c3.text_input("POS / Gruppo Emergenza (es. POS AIB, POS Idro)")
+                    stato_m = c4.selectbox("Stato Operativo", ["Operativo", "In manutenzione", "Fuori servizio"])
+
+                    # Campi dinamici in base alla tipologia scelta
+                    km = 0
+                    scad_rev = None
+                    scad_ass = None
+                    scad_bollo = None
+                    ult_manut = None
+                    prox_manut = None
+
+                    if tipo_scelto == "Mezzo":
+                        st.markdown("**Dati Specifici Veicolo**")
+                        km = st.number_input("Chilometri Attuali", min_value=0, step=10)
+                        s1, s2, s3 = st.columns(3)
+                        scad_rev = s1.date_input("Scad. Revisione", value=None)
+                        scad_ass = s2.date_input("Scad. Assicurazione", value=None)
+                        scad_bollo = s3.date_input("Scad. Bollo", value=None)
+                    else:
+                        st.markdown("**Manutenzione Attrezzatura**")
+                        m1_col, m2_col = st.columns(2)
+                        ult_manut = m1_col.date_input("Data Ultima Manutenzione", value=date.today())
+                        prox_manut = m2_col.date_input("Prossima Manutenzione (Alert)", value=None)
+
+                    if st.form_submit_button("Salva in Anagrafica", type="primary"):
+                        if marca_mod:
+                            supabase.table("mezzi_attrezzature").insert({
+                                "nome": marca_mod.strip(),
+                                "marca_modello": marca_mod.strip(),
+                                "targa_matricola": matricola.strip(),
+                                "tipo": tipo_scelto,
+                                "pos_gruppo": pos_gruppo.strip().upper(),
+                                "km_attuali": km if tipo_scelto == "Mezzo" else 0,
+                                "scadenza_revisione": str(scad_rev) if scad_rev else None,
+                                "scadenza_assicurazione": str(scad_ass) if scad_ass else None,
+                                "scadenza_bollo": str(scad_bollo) if scad_bollo else None,
+                                "ultima_manutenzione": str(ult_manut) if ult_manut else None,
+                                "prossima_manutenzione": str(prox_manut) if prox_manut else None,
+                                "stato": stato_m
+                            }).execute()
+                            st.success(f"{tipo_scelto} '{marca_mod}' salvato!")
+                            st.rerun()
+                        else:
+                            st.warning("Inserisci almeno Marca e Modello.")
+
+        # 2. MODIFICA MEZZO O ATTREZZATURA ESISTENTE (SOLO CAPOSQUADRA / ADMIN)
+        if mezzi:
+            with col_m2:
+                with st.expander("✏️ Modifica Dati o Scadenze Esistenti", expanded=False):
+                    opz_mod_m = {f"[{m.get('pos_gruppo') or 'NO POS'}] {m.get('marca_modello') or m['nome']} ({m.get('targa_matricola') or 'N/D'})": m for m in mezzi}
+                    sel_m_mod = st.selectbox("Scegli cosa modificare:", list(opz_mod_m.keys()))
+                    m_edit = opz_mod_m[sel_m_mod]
+
+                    with st.form("form_modifica_mezzo"):
+                        mc1, mc2 = st.columns(2)
+                        e_marca = mc1.text_input("Marca e Modello", value=m_edit.get("marca_modello") or m_edit.get("nome") or "")
+                        e_matr = mc2.text_input("Targa / N° Matricola", value=m_edit.get("targa_matricola") or "").upper()
+
+                        mc3, mc4 = st.columns(2)
+                        e_pos = mc3.text_input("POS / Gruppo Emergenza", value=m_edit.get("pos_gruppo") or "")
+                        stati_m_lista = ["Operativo", "In manutenzione", "Fuori servizio"]
+                        idx_sm = stati_m_lista.index(m_edit.get("stato")) if m_edit.get("stato") in stati_m_lista else 0
+                        e_stato = mc4.selectbox("Stato Operativo", stati_m_lista, index=idx_sm)
+
+                        agg_mezzo = {
+                            "nome": e_marca.strip(),
+                            "marca_modello": e_marca.strip(),
+                            "targa_matricola": e_matr.strip(),
+                            "pos_gruppo": e_pos.strip().upper(),
+                            "stato": e_stato
+                        }
+
+                        if m_edit["tipo"] == "Mezzo":
+                            e_km = st.number_input("Chilometri", min_value=0, value=int(m_edit.get("km_attuali") or 0))
+                            es1, es2, es3 = st.columns(3)
+                            v_rev = datetime.strptime(m_edit["scadenza_revisione"], "%Y-%m-%d").date() if m_edit.get("scadenza_revisione") else None
+                            v_ass = datetime.strptime(m_edit["scadenza_assicurazione"], "%Y-%m-%d").date() if m_edit.get("scadenza_assicurazione") else None
+                            v_bol = datetime.strptime(m_edit["scadenza_bollo"], "%Y-%m-%d").date() if m_edit.get("scadenza_bollo") else None
+                            
+                            e_rev = es1.date_input("Scad. Revisione", value=v_rev)
+                            e_ass = es2.date_input("Scad. Assicurazione", value=v_ass)
+                            e_bol = es3.date_input("Scad. Bollo", value=v_bol)
+
+                            agg_mezzo.update({
+                                "km_attuali": e_km,
+                                "scadenza_revisione": str(e_rev) if e_rev else None,
+                                "scadenza_assicurazione": str(e_ass) if e_ass else None,
+                                "scadenza_bollo": str(e_bol) if e_bol else None
+                            })
+                        else:
+                            em1, em2 = st.columns(2)
+                            v_um = datetime.strptime(m_edit["ultima_manutenzione"], "%Y-%m-%d").date() if m_edit.get("ultima_manutenzione") else None
+                            v_pm = datetime.strptime(m_edit["prossima_manutenzione"], "%Y-%m-%d").date() if m_edit.get("prossima_manutenzione") else None
+                            e_um = em1.date_input("Ultima Manutenzione", value=v_um)
+                            e_pm = em2.date_input("Prossima Manutenzione", value=v_pm)
+
+                            agg_mezzo.update({
+                                "ultima_manutenzione": str(e_um) if e_um else None,
+                                "prossima_manutenzione": str(e_pm) if e_pm else None
+                            })
+
+                        if st.form_submit_button("Salva Modifiche", type="primary"):
+                            supabase.table("mezzi_attrezzature").update(agg_mezzo).eq("id", m_edit["id"]).execute()
+                            st.success("Dati aggiornati!")
+                            st.rerun()
+
+                    if is_admin:
+                        st.divider()
+                        if st.button("🗑️ Elimina questo Mezzo/Attrezzatura", key="del_mezzo_btn"):
+                            supabase.table("mezzi_attrezzature").delete().eq("id", m_edit["id"]).execute()
+                            st.success("Elemento eliminato.")
+                            st.rerun()
+
+    # --- TABELLA RIEPILOGATIVA ---
     if mezzi:
+        # Filtro rapido per POS
+        lista_pos = sorted(list(set([m.get("pos_gruppo") or "Senza POS" for m in mezzi])))
+        filtro_pos = st.multiselect("Filtra per POS / Gruppo Emergenza:", lista_pos, default=lista_pos)
+
         righe_mezzi = []
         for m in mezzi:
+            pos_attuale = m.get("pos_gruppo") or "Senza POS"
+            if pos_attuale not in filtro_pos:
+                continue
+
+            if m["tipo"] == "Mezzo":
+                dettaglio_km_manut = f"🛣️ {m.get('km_attuali', 0)} km"
+                scadenze_txt = f"Rev: {calcola_stato_scadenza(m.get('scadenza_revisione'))} | Ass: {calcola_stato_scadenza(m.get('scadenza_assicurazione'))} | Bollo: {calcola_stato_scadenza(m.get('scadenza_bollo'))}"
+            else:
+                dettaglio_km_manut = f"🔧 Ultima: {m.get('ultima_manutenzione') or 'N/D'}"
+                scadenze_txt = f"Prox Manut: {calcola_stato_scadenza(m.get('prossima_manutenzione'))}"
+
+            stato_badge = "🟢 Operativo" if m["stato"] == "Operativo" else ("🟠 In manutenzione" if m["stato"] == "In manutenzione" else "🔴 Fuori servizio")
+
             righe_mezzi.append({
-                "Mezzo / Attrezzatura": m["nome"],
-                "Targa/Matr.": m.get("targa_matricola") or "-",
+                "POS": pos_attuale,
                 "Tipo": m["tipo"],
-                "Km / Ore": m.get("km_attuali", 0),
-                "Revisione": calcola_stato_scadenza(m.get("scadenza_revisione")),
-                "Assicurazione": calcola_stato_scadenza(m.get("scadenza_assicurazione")),
-                "Stato": m["stato"]
+                "Marca e Modello": m.get("marca_modello") or m["nome"],
+                "Targa / Matricola": m.get("targa_matricola") or "-",
+                "Km / Ultima Manut.": dettaglio_km_manut,
+                "Scadenze / Alert": scadenze_txt,
+                "Stato": stato_badge
             })
         st.dataframe(pd.DataFrame(righe_mezzi), use_container_width=True, hide_index=True)
 
         st.divider()
         col_sx, col_dx = st.columns(2)
 
+        solo_veicoli = [m for m in mezzi if m["tipo"] == "Mezzo"]
         with col_sx:
-            st.subheader("🛣️ Aggiorna Chilometri / Ore")
-            opz_mezzi = {f"{m['nome']} ({m.get('targa_matricola') or 'Senza targa'})": m for m in mezzi}
-            m_scelto_label = st.selectbox("Seleziona mezzo:", list(opz_mezzi.keys()), key="sel_km")
-            m_obj = opz_mezzi[m_scelto_label]
-            nuovi_km = st.number_input("Nuovo chilometraggio / ore:", min_value=0, value=int(m_obj.get("km_attuali") or 0))
-            if st.button("Aggiorna Km"):
-                supabase.table("mezzi_attrezzature").update({"km_attuali": nuovi_km}).eq("id", m_obj["id"]).execute()
-                st.success("Chilometri aggiornati!")
-                st.rerun()
+            st.subheader("🛣️ Aggiorna Chilometri Mezzo")
+            if solo_veicoli:
+                opz_veicoli = {f"{m.get('marca_modello') or m['nome']} ({m.get('targa_matricola') or 'N/D'})": m for m in solo_veicoli}
+                v_scelto_label = st.selectbox("Seleziona veicolo:", list(opz_veicoli.keys()), key="sel_km")
+                v_obj = opz_veicoli[v_scelto_label]
+                nuovi_km = st.number_input("Nuovo chilometraggio:", min_value=0, value=int(v_obj.get("km_attuali") or 0))
+                if st.button("Salva Nuovi Km"):
+                    supabase.table("mezzi_attrezzature").update({"km_attuali": nuovi_km}).eq("id", v_obj["id"]).execute()
+                    st.success("Chilometri aggiornati!")
+                    st.rerun()
+            else:
+                st.info("Nessun veicolo registrato.")
 
         with col_dx:
-            st.subheader("⚠️ Segnala un'Anomalia o Guasto")
+            st.subheader("⚠️ Segnala un Guasto o Anomalia")
+            opz_tutti_mezzi = {f"[{m['tipo']}] {m.get('marca_modello') or m['nome']} ({m.get('targa_matricola') or 'N/D'})": m for m in mezzi}
             with st.form("form_anomalia", clear_on_submit=True):
-                m_anom_label = st.selectbox("Mezzo interessato:", list(opz_mezzi.keys()), key="sel_anom")
-                desc_anom = st.text_area("Descrizione del problema riscontrato *")
-                if st.form_submit_button("Invia Segnalazione", type="primary"):
+                m_anom_label = st.selectbox("Mezzo o Attrezzatura:", list(opz_tutti_mezzi.keys()), key="sel_anom")
+                desc_anom = st.text_area("Descrizione del guasto riscontrato *")
+                if st.form_submit_button("Invia Segnalazione Guasto", type="primary"):
                     if desc_anom:
                         supabase.table("anomalie_mezzi").insert({
-                            "mezzo_id": opz_mezzi[m_anom_label]["id"],
+                            "mezzo_id": opz_tutti_mezzi[m_anom_label]["id"],
                             "volontario_id": st.session_state.user.id,
                             "descrizione": desc_anom
                         }).execute()
-                        st.warning("Anomalia segnalata alla logistica!")
+                        st.warning("Guasto segnalato alla logistica!")
                         st.rerun()
 
-        st.subheader("🔧 Registro Anomalie Segnalate")
+        st.subheader("🔧 Guasti e Anomalie Segnalate")
         anomalie_aperte = [a for a in anomalie if not a.get("risolta")]
         if not anomalie_aperte:
-            st.success("Nessuna anomalia aperta sui mezzi.")
+            st.success("Nessun guasto aperto su mezzi e attrezzature.")
         else:
-            mappa_nomi_mezzi = {m["id"]: m["nome"] for m in mezzi}
+            mappa_nomi_mezzi = {m["id"]: f"{m.get('marca_modello') or m['nome']} ({m.get('targa_matricola') or 'N/D'})" for m in mezzi}
             for an in anomalie_aperte:
                 c_an1, c_an2 = st.columns([4, 1])
-                nome_mezzo = mappa_nomi_mezzi.get(an["mezzo_id"], "Mezzo")
-                c_an1.error(f"**{nome_mezzo}**: {an['descrizione']} *(Segnalata il {an['data_segnalazione'][:10]})*")
+                nome_mezzo = mappa_nomi_mezzi.get(an["mezzo_id"], "Elemento")
+                c_an1.error(f"**{nome_mezzo}**: {an['descrizione']} *(Segnalato il {an['data_segnalazione'][:10]})*")
                 if is_caposquadra:
-                    if c_an2.button("Segna Risolta ✅", key=f"ris_{an['id']}"):
+                    if c_an2.button("Segna Risolto ✅", key=f"ris_{an['id']}"):
                         supabase.table("anomalie_mezzi").update({"risolta": True}).eq("id", an["id"]).execute()
                         st.rerun()
     else:
-        st.info("Nessun mezzo registrato. Usa il pulsante qui sopra per inserire il primo veicolo o attrezzatura.")
+        st.info("Nessun mezzo o attrezzatura registrato. Usa il pulsante qui sopra per iniziare.")
 
 elif scelta in ["Missioni", "Calendario Eventi"]:
     is_solo_missioni = (scelta == "Missioni")

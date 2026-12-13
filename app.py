@@ -387,13 +387,18 @@ elif scelta == "Mezzi e Attrezzature":
         )
         return supabase.storage.from_("foto-mezzi").get_public_url(percorso)
 
+    def etichetta_mezzo(m):
+        ident = m.get("targa") or m.get("matricola") or m.get("targa_matricola") or "N/D"
+        desc = f"{m.get('marca') or ''} {m.get('modello') or ''}".strip() or m.get("marca_modello") or m.get("nome") or ""
+        return f"{ident} - {desc}"
+
     mezzi = supabase.table("mezzi_attrezzature").select("*").order("pos_gruppo").execute().data
     anomalie = supabase.table("anomalie_mezzi").select("*").order("data_segnalazione", desc=True).execute().data
 
     # --- BANNER ALERT SCADENZE ---
     avvisi_scadenze = []
     for m in mezzi:
-        etichetta = f"{m.get('marca_modello') or m.get('nome')} ({m.get('targa_matricola') or 'N/D'})"
+        etichetta = etichetta_mezzo(m)
         controlli = [
             ("Revisione", m.get("scadenza_revisione")),
             ("Assicurazione", m.get("scadenza_assicurazione")),
@@ -423,12 +428,16 @@ elif scelta == "Mezzi e Attrezzature":
                 
                 with st.form("nuovo_mezzo", clear_on_submit=True):
                     c1, c2 = st.columns(2)
-                    matricola = c1.text_input("Targa / N° Matricola * (es. ZA181MK)").upper()
-                    marca_mod = c2.text_input("Marca e Modello * (es. PININ / Hilux)")
+                    targa = c1.text_input("Targa (es. ZA181MK)").upper()
+                    matricola = c2.text_input("Matricola (es. MAT-01)").upper()
                     
                     c3, c4 = st.columns(2)
-                    pos_gruppo = c3.text_input("POS / Gruppo Emergenza (es. POS AIB)")
-                    stato_m = c4.selectbox("Stato Operativo", ["Operativo", "In manutenzione", "Fuori servizio"])
+                    marca = c3.text_input("Marca * (es. Mitsubishi / Honda)")
+                    modello = c4.text_input("Modello * (es. Pajero Pinin / EU22i)")
+
+                    c5, c6 = st.columns(2)
+                    pos_gruppo = c5.text_input("POS / Gruppo Emergenza (es. POS AIB)")
+                    stato_m = c6.selectbox("Stato Operativo", ["Operativo", "In manutenzione", "Fuori servizio"])
 
                     foto_file = st.file_uploader("Foto Mezzo / Attrezzatura (JPG/PNG)", type=["jpg", "jpeg", "png"])
 
@@ -447,12 +456,18 @@ elif scelta == "Mezzi e Attrezzature":
                         prox_manut = m2_col.date_input("Prossima Manutenzione", value=None)
 
                     if st.form_submit_button("Salva in Anagrafica", type="primary"):
-                        if marca_mod:
+                        if marca or modello:
                             url_foto = carica_foto_mezzo(foto_file)
+                            nome_completo = f"{marca.strip()} {modello.strip()}".strip()
+                            ident_principale = targa.strip() if targa.strip() else matricola.strip()
                             supabase.table("mezzi_attrezzature").insert({
-                                "nome": marca_mod.strip(),
-                                "marca_modello": marca_mod.strip(),
-                                "targa_matricola": matricola.strip(),
+                                "nome": nome_completo,
+                                "marca": marca.strip(),
+                                "modello": modello.strip(),
+                                "marca_modello": nome_completo,
+                                "targa": targa.strip(),
+                                "matricola": matricola.strip(),
+                                "targa_matricola": ident_principale,
                                 "tipo": tipo_scelto,
                                 "pos_gruppo": pos_gruppo.strip().upper(),
                                 "foto_path": url_foto,
@@ -467,32 +482,43 @@ elif scelta == "Mezzi e Attrezzature":
                             st.success(f"{tipo_scelto} salvato!")
                             st.rerun()
                         else:
-                            st.warning("Inserisci almeno Marca e Modello.")
+                            st.warning("Inserisci almeno Marca o Modello.")
 
         if mezzi:
             with col_m2:
                 with st.expander("✏️ Modifica Dati, Foto o Scadenze", expanded=False):
-                    opz_mod_m = {f"{m.get('targa_matricola') or 'N/D'} - {m.get('marca_modello') or m['nome']}": m for m in mezzi}
+                    opz_mod_m = {etichetta_mezzo(m): m for m in mezzi}
                     sel_m_mod = st.selectbox("Scegli cosa modificare:", list(opz_mod_m.keys()))
                     m_edit = opz_mod_m[sel_m_mod]
 
                     with st.form("form_modifica_mezzo"):
                         mc1, mc2 = st.columns(2)
-                        e_matr = mc1.text_input("Targa / N° Matricola", value=m_edit.get("targa_matricola") or "").upper()
-                        e_marca = mc2.text_input("Marca e Modello", value=m_edit.get("marca_modello") or m_edit.get("nome") or "")
+                        e_targa = mc1.text_input("Targa", value=m_edit.get("targa") or "").upper()
+                        e_matr = mc2.text_input("Matricola", value=m_edit.get("matricola") or "").upper()
 
                         mc3, mc4 = st.columns(2)
-                        e_pos = mc3.text_input("POS / Gruppo Emergenza", value=m_edit.get("pos_gruppo") or "")
+                        e_marca = mc3.text_input("Marca", value=m_edit.get("marca") or "")
+                        e_modello = mc4.text_input("Modello", value=m_edit.get("modello") or m_edit.get("nome") or "")
+
+                        mc5, mc6 = st.columns(2)
+                        e_pos = mc5.text_input("POS / Gruppo Emergenza", value=m_edit.get("pos_gruppo") or "")
                         stati_m_lista = ["Operativo", "In manutenzione", "Fuori servizio"]
                         idx_sm = stati_m_lista.index(m_edit.get("stato")) if m_edit.get("stato") in stati_m_lista else 0
-                        e_stato = mc4.selectbox("Stato Operativo", stati_m_lista, index=idx_sm)
+                        e_stato = mc6.selectbox("Stato Operativo", stati_m_lista, index=idx_sm)
 
                         e_foto = st.file_uploader("Cambia Foto (opzionale)", type=["jpg", "jpeg", "png"], key="mod_foto_m")
 
+                        nome_agg = f"{e_marca.strip()} {e_modello.strip()}".strip()
+                        ident_agg = e_targa.strip() if e_targa.strip() else e_matr.strip()
+
                         agg_mezzo = {
-                            "nome": e_marca.strip(),
-                            "marca_modello": e_marca.strip(),
-                            "targa_matricola": e_matr.strip(),
+                            "nome": nome_agg,
+                            "marca": e_marca.strip(),
+                            "modello": e_modello.strip(),
+                            "marca_modello": nome_agg,
+                            "targa": e_targa.strip(),
+                            "matricola": e_matr.strip(),
+                            "targa_matricola": ident_agg,
                             "pos_gruppo": e_pos.strip().upper(),
                             "stato": e_stato
                         }
@@ -560,10 +586,16 @@ elif scelta == "Mezzi e Attrezzature":
                         st.markdown(f"<div style='font-size: 3rem; text-align: center; padding: 10px;'>{icona}</div>", unsafe_allow_html=True)
 
                 with c_info:
-                    targa_titolo = m.get("targa_matricola") or "SENZA TARGA/MATR."
-                    modello_sub = m.get("marca_modello") or m["nome"]
-                    st.markdown(f"### {targa_titolo}")
-                    st.markdown(f"**{modello_sub}** • `{pos_attuale}`")
+                    targa_val = m.get("targa") or "-"
+                    matr_val = m.get("matricola") or "-"
+                    marca_val = m.get("marca") or "-"
+                    modello_val = m.get("modello") or m.get("nome") or "-"
+
+                    titolo_riga = f"Targa: {targa_val}" if targa_val != "-" else f"Matricola: {matr_val}"
+                    sottotitolo_id = f"Matricola: {matr_val}" if targa_val != "-" else ""
+
+                    st.markdown(f"### {titolo_riga}")
+                    st.markdown(f"**Marca:** {marca_val} | **Modello:** {modello_val} {f'| **Matr.:** {matr_val}' if sottotitolo_id else ''} • `{pos_attuale}`")
 
                     if m["tipo"] == "Mezzo":
                         st.caption(f"🛣️ **{m.get('km_attuali', 0)} km** | Rev: {calcola_stato_scadenza(m.get('scadenza_revisione'))} | Ass: {calcola_stato_scadenza(m.get('scadenza_assicurazione'))} | Bollo: {calcola_stato_scadenza(m.get('scadenza_bollo'))}")
@@ -582,7 +614,7 @@ elif scelta == "Mezzi e Attrezzature":
         with col_sx:
             st.subheader("🛣️ Aggiorna Chilometri Mezzo")
             if solo_veicoli:
-                opz_veicoli = {f"{m.get('targa_matricola') or 'N/D'} - {m.get('marca_modello') or m['nome']}": m for m in solo_veicoli}
+                opz_veicoli = {etichetta_mezzo(m): m for m in solo_veicoli}
                 v_scelto_label = st.selectbox("Seleziona veicolo:", list(opz_veicoli.keys()), key="sel_km")
                 v_obj = opz_veicoli[v_scelto_label]
                 nuovi_km = st.number_input("Nuovo chilometraggio:", min_value=0, value=int(v_obj.get("km_attuali") or 0))
@@ -595,7 +627,7 @@ elif scelta == "Mezzi e Attrezzature":
 
         with col_dx:
             st.subheader("⚠️ Segnala un Guasto o Anomalia")
-            opz_tutti_mezzi = {f"[{m['tipo']}] {m.get('targa_matricola') or 'N/D'} - {m.get('marca_modello') or m['nome']}": m for m in mezzi}
+            opz_tutti_mezzi = {f"[{m['tipo']}] {etichetta_mezzo(m)}": m for m in mezzi}
             with st.form("form_anomalia", clear_on_submit=True):
                 m_anom_label = st.selectbox("Mezzo o Attrezzatura:", list(opz_tutti_mezzi.keys()), key="sel_anom")
                 desc_anom = st.text_area("Descrizione del guasto riscontrato *")
@@ -614,7 +646,7 @@ elif scelta == "Mezzi e Attrezzature":
         if not anomalie_aperte:
             st.success("Nessun guasto aperto su mezzi e attrezzature.")
         else:
-            mappa_nomi_mezzi = {m["id"]: f"{m.get('marca_modello') or m['nome']} ({m.get('targa_matricola') or 'N/D'})" for m in mezzi}
+            mappa_nomi_mezzi = {m["id"]: etichetta_mezzo(m) for m in mezzi}
             for an in anomalie_aperte:
                 c_an1, c_an2 = st.columns([4, 1])
                 nome_mezzo = mappa_nomi_mezzi.get(an["mezzo_id"], "Elemento")

@@ -73,7 +73,8 @@ is_caposquadra = ruolo in ["admin", "caposquadra"]
 
 with st.sidebar:
     st.title("🛡️ Gestionale PC")
-    st.info(f"**{profilo.get('nome', '')} {profilo.get('cognome', '')}**\n\nLivello: `{ruolo.upper()}`")
+    nome_completo_sidebar = f"{profilo.get('nome', '')} {profilo.get('cognome', '')}".strip()
+    st.info(f"**{nome_completo_sidebar}**\n\nLivello: `{ruolo.upper()}`")
     
     voci_menu = ["Anagrafica Volontari", "Mezzi e Attrezzature", "Missioni", "Calendario Eventi"]
     if is_admin:

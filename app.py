@@ -422,8 +422,7 @@ if scelta == "Anagrafica Volontari":
                                 st.rerun()
                             except Exception as e:
                                 st.error(f"Errore eliminazione: {e}")
-
-        righe = []
+                                
                     # Riquadro Reset Password (Solo Admin)
                     st.divider()
                     st.markdown("🔑 **Reimposta Password Dimenticata**")
@@ -442,7 +441,8 @@ if scelta == "Anagrafica Volontari":
                                     st.success(f"Password aggiornata per {v_mod['nome']} {v_mod['cognome']}!")
                                 except Exception as e:
                                     st.error(f"Errore: {e}")
-
+                                    
+        righe = []
         for v in volontari_data:
             puo_vedere_sensibili = is_caposquadra or (v["id"] == st.session_state.user.id)
 

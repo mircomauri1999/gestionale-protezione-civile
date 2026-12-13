@@ -62,23 +62,181 @@ def mostra_mascotte_assistente(sezione, ruolo_utente):
     is_natale = (oggi.month == 12 and oggi.day >= 8) or (oggi.month == 1 and oggi.day <= 6)
 
     consigli = {
-        "Anagrafica Volontari": "Ciao! Qui puoi consultare l'elenco volontari e controllare le scadenze dei corsi e delle patenti.",
-        "Mezzi e Attrezzature": "Ricorda di aggiornare sempre i chilometri a fine servizio e di segnalare subito eventuali guasti!",
-        "Missioni": "Qui trovi lo storico degli interventi. Usa il filtro in alto per vedere le missioni ancora 'Da fare'.",
-        "Calendario Eventi": "Controlla gli appuntamenti del mese sul calendario e clicca su '✅ Ci sono' per confermare la tua presenza!",
-        "Grafici e Report": "Benvenuto nell'area Report! Da qui puoi filtrare per mese e scaricare il foglio presenze in Excel."
+        "Anagrafica Volontari": "Ciao! Ruotami pure con il dito! Qui puoi gestire schede volontari, patenti e scadenze corsi.",
+        "Mezzi e Attrezzature": "Ricorda di aggiornare i chilometri a fine servizio e di segnalare subito eventuali guasti!",
+        "Missioni": "Qui trovi lo storico degli interventi. Usa il filtro per controllare le missioni ancora 'Da fare'.",
+        "Calendario Eventi": "Controlla gli appuntamenti sul calendario e clicca su '✅ Ci sono' per confermare la tua presenza!",
+        "Grafici e Report": "Benvenuto nell'area Report! Filtra per mese e scarica il foglio presenze in Excel."
     }
     messaggio = consigli.get(sezione, "Pronto per il servizio! Seleziona una voce dal menu in alto a sinistra.")
+    titolo_guida = "🤖 Assistente 3D Protezione Civile 🎅" if is_natale else "🤖 Assistente 3D Protezione Civile"
+    natale_js = "true" if is_natale else "false"
 
-    cappello = '<path d="M35 28 C35 10, 65 10, 68 28 Z" fill="#dc2626"/><circle cx="68" cy="24" r="5" fill="#ffffff"/><rect x="32" y="25" width="36" height="6" rx="3" fill="#ffffff"/>' if is_natale else '<path d="M33 28 C33 14, 67 14, 67 28 Z" fill="#1e3a8a"/><rect x="30" y="26" width="40" height="4" rx="2" fill="#facc15"/>'
+    html_3d = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+    <style>
+      body {{ margin: 0; padding: 0; font-family: sans-serif; background: transparent; }}
+      .card {{
+        display: flex; align-items: center; gap: 14px;
+        background: white; padding: 10px 16px; border-radius: 12px;
+        border: 1px solid #cbd5e1; border-left: 5px solid #facc15;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+      }}
+      #canvas3d {{
+        width: 95px; height: 95px; flex-shrink: 0;
+        border-radius: 10px; background: radial-gradient(circle, #eff6ff 0%, #dbeafe 100%);
+        cursor: grab; touch-action: none;
+      }}
+      #canvas3d:active {{ cursor: grabbing; }}
+      .titolo {{ font-weight: bold; color: #1e3a8a; font-size: 0.95rem; margin-bottom: 4px; }}
+      .testo {{ color: #334155; font-size: 0.9rem; line-height: 1.35; }}
+      .hint {{ font-size: 0.72rem; color: #64748b; margin-top: 4px; }}
+    </style>
+    <script src="https://cloudflare.com"></script>
+    </head>
+    <body>
+      <div class="card">
+        <div id="canvas3d"></div>
+        <div>
+          <div class="titolo">{titolo_guida}</div>
+          <div class="testo">{messaggio}</div>
+          <div class="hint">👆 Tocca e trascina il personaggio per ruotarlo in 3D</div>
+        </div>
+      </div>
 
-    svg_code = f'<svg width="76" height="76" viewBox="0 0 100 100" xmlns="http://w3.org"><circle cx="50" cy="50" r="46" fill="#dbeafe" stroke="#1e3a8a" stroke-width="3"/><path d="M24 88 C24 66, 76 66, 76 88 Z" fill="#facc15" stroke="#1e3a8a" stroke-width="2.5"/><rect x="36" y="72" width="6" height="16" fill="#1e3a8a"/><rect x="58" y="72" width="6" height="16" fill="#1e3a8a"/><circle cx="50" cy="43" r="18" fill="#fed7aa" stroke="#1e3a8a" stroke-width="2"/><circle cx="44" cy="41" r="2.3" fill="#0f172a"/><circle cx="56" cy="41" r="2.3" fill="#0f172a"/><path d="M44 49 Q50 55 56 49" stroke="#0f172a" stroke-width="2.2" fill="none" stroke-linecap="round"/>{cappello}</svg>'
+      <script>
+        const container = document.getElementById('canvas3d');
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+        camera.position.set(0, 0.4, 3.6);
 
-    titolo_guida = "🤖 Guida Operativa PC 🎅" if is_natale else "🤖 Guida Operativa PC"
-    html_box = f'<div style="display:flex; align-items:center; gap:15px; background:white; padding:12px 16px; border-radius:12px; border:1px solid #cbd5e1; border-left:5px solid #facc15; margin-bottom:18px; box-shadow: 0 2px 6px rgba(0,0,0,0.04);"><div style="flex-shrink:0;">{svg_code}</div><div><div style="font-weight:bold; color:#1e3a8a; font-size:0.95rem; margin-bottom:3px;">{titolo_guida}</div><div style="color:#334155; font-size:0.9rem; line-height:1.35;">{messaggio}</div></div></div>'
+        const renderer = new THREE.WebGLRenderer({{ antialias: true, alpha: true }});
+        renderer.setSize(95, 95);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        container.appendChild(renderer.domElement);
 
-    st.markdown(html_box, unsafe_allow_html=True)
+        // Luci 3D
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
+        scene.add(ambientLight);
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+        dirLight.position.set(3, 5, 4);
+        scene.add(dirLight);
 
+        // Gruppo Personaggio 3D
+        const robot = new THREE.Group();
+        scene.add(robot);
+
+        const matGiallo = new THREE.MeshStandardMaterial({{ color: 0xfacc15, roughness: 0.35 }});
+        const matBlu = new THREE.MeshStandardMaterial({{ color: 0x1e3a8a, roughness: 0.4 }});
+        const matPelle = new THREE.MeshStandardMaterial({{ color: 0xfed7aa, roughness: 0.5 }});
+        const matScuro = new THREE.MeshStandardMaterial({{ color: 0x0f172a, roughness: 0.3 }});
+        const matRosso = new THREE.MeshStandardMaterial({{ color: 0xdc2626, roughness: 0.4 }});
+        const matBianco = new THREE.MeshStandardMaterial({{ color: 0xffffff, roughness: 0.6 }});
+
+        // Busto (Divisa Gialla PC)
+        const busto = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 0.9, 24), matGiallo);
+        busto.position.y = -0.55;
+        robot.add(busto);
+
+        // Bande rifrangenti Blu sul busto
+        const banda1 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.88, 0.96), matBlu);
+        banda1.position.set(-0.22, -0.55, 0);
+        robot.add(banda1);
+        const banda2 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.88, 0.96), matBlu);
+        banda2.position.set(0.22, -0.55, 0);
+        robot.add(banda2);
+
+        // Braccia
+        const braccioSx = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.7, 16), matGiallo);
+        braccioSx.position.set(-0.65, -0.45, 0);
+        braccioSx.rotation.z = 0.35;
+        robot.add(braccioSx);
+
+        const braccioDx = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.7, 16), matGiallo);
+        braccioDx.position.set(0.65, -0.35, 0.15);
+        braccioDx.rotation.z = -0.85;
+        braccioDx.rotation.x = -0.4;
+        robot.add(braccioDx);
+
+        // Testa 3D
+        const testa = new THREE.Mesh(new THREE.SphereGeometry(0.48, 32, 32), matPelle);
+        testa.position.y = 0.35;
+        robot.add(testa);
+
+        // Occhi
+        const occhioSx = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 16), matScuro);
+        occhioSx.position.set(-0.17, 0.4, 0.43);
+        robot.add(occhioSx);
+        const occhioDx = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 16), matScuro);
+        occhioDx.position.set(0.17, 0.4, 0.43);
+        robot.add(occhioDx);
+
+        // Copricapo 3D (Cappellino Natale o Caschetto PC)
+        const isNatale = {natale_js};
+        if (isNatale) {{
+          const bordo = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.08, 12, 24), matBianco);
+          bordo.rotation.x = Math.PI / 2;
+          bordo.position.y = 0.68;
+          robot.add(bordo);
+
+          const cono = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.85, 24), matRosso);
+          cono.position.set(0.08, 1.05, -0.05);
+          cono.rotation.z = -0.22;
+          robot.add(cono);
+
+          const pompon = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 16), matBianco);
+          pompon.position.set(0.26, 1.44, -0.08);
+          robot.add(pompon);
+        }} else {{
+          const casco = new THREE.Mesh(new THREE.SphereGeometry(0.51, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), matBlu);
+          casco.position.y = 0.42;
+          robot.add(casco);
+          const visiera = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.06, 24), matGiallo);
+          visiera.position.y = 0.43;
+          robot.add(visiera);
+        }}
+
+        // Interazione Touch / Mouse per ruotarlo
+        let isDragging = false;
+        let prevX = 0;
+        let autoRotate = true;
+
+        container.addEventListener('pointerdown', (e) => {{
+          isDragging = true;
+          autoRotate = false;
+          prevX = e.clientX;
+        }});
+        window.addEventListener('pointerup', () => {{
+          isDragging = false;
+          setTimeout(() => {{ autoRotate = true; }}, 2000);
+        }});
+        window.addEventListener('pointermove', (e) => {{
+          if (!isDragging) return;
+          const deltaX = e.clientX - prevX;
+          robot.rotation.y += deltaX * 0.025;
+          prevX = e.clientX;
+        }});
+
+        // Animazione fluida
+        let clock = new THREE.Clock();
+        function animate() {{
+          requestAnimationFrame(animate);
+          const t = clock.getElapsedTime();
+          robot.position.y = Math.sin(t * 2.5) * 0.05; // Leggero fluttuamento
+          braccioDx.rotation.z = -0.85 + Math.sin(t * 4) * 0.15; // Saluto con la mano
+          if (autoRotate) {{
+            robot.rotation.y = Math.sin(t * 0.9) * 0.45;
+          }}
+          renderer.render(scene, camera);
+        }}
+        animate();
+      </script>
+    </body>
+    </html>
+    """
+    st.components.v1.html(html_3d, height=130)
 
 # --- SCHERMATA DI LOGIN ---
 if st.session_state.user is None:

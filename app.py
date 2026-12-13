@@ -108,74 +108,79 @@ puo_calendario_edit = ruolo in ["superadmin", "admin", "segreteria", "coordinato
 puo_report = ruolo in ["superadmin", "admin", "segreteria", "coordinatore"]
 is_caposquadra = ruolo in ["superadmin", "admin", "coordinatore", "caposquadra"]
 
-# Gestione Gruppo Attivo (il Superadmin può cambiare gruppo dal menu laterale)
+# Gestione Gruppo Operativo (il Superadmin può cambiare gruppo dal menu laterale)
 gruppo_utente = profilo.get("gruppo") or "Vizzolo"
 if is_superadmin:
     tutti_vol_gruppi = supabase.table("volontari").select("gruppo").execute().data
     gruppi_esistenti = sorted(list(set([g["gruppo"] for g in tutti_vol_gruppi if g.get("gruppo")] + ["Vizzolo", "Mulazzano", "Cerro"])))
-    mio_gruppo = st.sidebar.selectbox("🌐 Gruppo Operativo Attivo:", gruppi_esistenti, index=gruppi_esistenti.index(gruppo_utente) if gruppo_utente in gruppi_esistenti else 0)
+    mio_gruppo = st.sidebar.selectbox(
+        "🌐 Gruppo Operativo Attivo:",
+        gruppi_esistenti,
+        index=gruppi_esistenti.index(gruppo_utente) if gruppo_utente in gruppi_esistenti else 0
+    )
 else:
     mio_gruppo = gruppo_utente
 
-# Stile grafico personalizzato (Colori Protezione Civile + chiusura automatica menu su mobile)
+# Stile grafico personalizzato con titolo dinamico del gruppo nella barra blu
 st.markdown(
-    """
+    f"""
     <style>
-    /* Barra superiore blu istituzionale con bordo giallo */
-    header[data-testid="stHeader"] {
+    header[data-testid="stHeader"] {{
         background-color: #1e3a8a;
         border-bottom: 3px solid #facc15;
-    }
-
-    /* Inserisce lo scudo e il titolo nella barra blu superiore */
-    header[data-testid="stHeader"]::before {
-        content: "🛡️ PROTEZIONE CIVILE — Gestionale Operativo";
+    }}
+    header[data-testid="stHeader"]::before {{
+        content: "🛡️ PROTEZIONE CIVILE — {mio_gruppo.upper()}";
         position: absolute;
         left: 50%;
         top: 50%;
         transform: translate(-50%, -50%);
         color: #facc15;
         font-weight: bold;
-        font-size: 1.05rem;
-        letter-spacing: 0.5px;
+        font-size: 1.02rem;
         white-space: nowrap;
         pointer-events: none;
-    }
-    div.stButton > button[kind="primary"] {
+    }}
+    @media (max-width: 600px) {{
+        header[data-testid="stHeader"]::before {{
+            content: "🛡️ PC {mio_gruppo.upper()}";
+            font-size: 0.85rem;
+        }}
+    }}
+    div.stButton > button[kind="primary"] {{
         background-color: #1d4ed8;
         border: none;
-    }
-    section[data-testid="stSidebar"] {
+    }}
+    section[data-testid="stSidebar"] {{
         background-color: #0f172a;
         color: white;
-    }
-    section[data-testid="stSidebar"] * {
+    }}
+    section[data-testid="stSidebar"] * {{
         color: #f8fafc !important;
-    }
+    }}
     [data-testid="stExpandSidebarButton"] svg,
-    [data-testid="collapsedControl"] svg {
+    [data-testid="collapsedControl"] svg {{
         display: none !important;
-    }
+    }}
     [data-testid="stExpandSidebarButton"]::after,
-    [data-testid="collapsedControl"]::after {
+    [data-testid="collapsedControl"]::after {{
         content: "📖 MENU";
         color: #facc15 !important;
         font-weight: bold;
-        font-size: 0.95rem;
+        font-size: 0.9rem;
         background-color: rgba(255, 255, 255, 0.12);
         padding: 4px 10px;
         border-radius: 6px;
         border: 1px solid #facc15;
-    }
+    }}
     </style>
     """,
     unsafe_allow_html=True
 )
 
-# Mostra il banner degli auguri delle feste nella pagina principale
 banner_feste_e_auguri()
 
-# Menu Laterale con chiusura automatica alla selezione
+# Menu Laterale
 with st.sidebar:
     nome_completo_sidebar = f"{profilo.get('nome', '')} {profilo.get('cognome', '')}".strip()
     st.markdown(
@@ -183,18 +188,18 @@ with st.sidebar:
         <div style="background:#1e293b; padding:10px; border-radius:8px; border-left: 4px solid #facc15; margin-bottom:15px;">
             <div style="font-weight:bold; font-size:0.95rem;">{nome_completo_sidebar}</div>
             <div style="font-size:0.8rem; color:#94a3b8 !important;">Livello: <strong style="color:#facc15 !important;">{ruolo.upper()}</strong></div>
+            <div style="font-size:0.8rem; color:#94a3b8 !important;">Gruppo: <strong style="color:#38bdf8 !important;">{mio_gruppo}</strong></div>
         </div>
         """,
         unsafe_allow_html=True
     )
 
     voci_menu = ["Anagrafica Volontari", "Mezzi e Attrezzature", "Missioni", "Calendario Eventi"]
-    if is_admin:
+    if puo_report:
         voci_menu.append("Grafici e Report")
 
     scelta = st.radio("Navigazione", voci_menu, key="menu_nav_radio")
 
-    # Chiude automaticamente il menu laterale su smartphone dopo aver cliccato una voce
     if "ultima_scelta" not in st.session_state:
         st.session_state.ultima_scelta = scelta
     elif st.session_state.ultima_scelta != scelta:
@@ -215,7 +220,7 @@ with st.sidebar:
         with st.form("form_cambio_pwd", clear_on_submit=True):
             nuova_pwd = st.text_input("Nuova Password (min. 6 car.)", type="password")
             conf_pwd = st.text_input("Conferma Password", type="password")
-            if st.form_submit_button("Aggiorna", use_container_width=True):
+            if st.form_submit_button("Aggiorna", use_container_width=True, type="primary"):
                 if len(nuova_pwd) < 6:
                     st.warning("Minimo 6 caratteri.")
                 elif nuova_pwd != conf_pwd:
@@ -241,9 +246,8 @@ mostra_mascotte_assistente(scelta, ruolo)
 # 1. ANAGRAFICA VOLONTARI
 # ==========================================
 if scelta == "Anagrafica Volontari":
-    st.header("👥 Anagrafica Volontari, Documenti e Attestati")
-    
-    # Funzione di supporto per caricare le foto su Supabase Storage
+    st.header(f"👥 Anagrafica Volontari — {mio_gruppo}")
+
     def carica_documento_storage(file_obj, vol_id, prefisso):
         if file_obj is None:
             return None
@@ -256,16 +260,22 @@ if scelta == "Anagrafica Volontari":
         )
         return percorso
 
-    if is_admin:
+    ruoli_assegnabili = (
+        ["superadmin", "admin", "segreteria", "coordinatore", "caposquadra", "volontario"]
+        if is_superadmin else
+        ["admin", "segreteria", "coordinatore", "caposquadra", "volontario"]
+    )
+
+    if puo_anagrafica:
         col_btn1, col_btn2 = st.columns(2)
         with col_btn1:
             with st.expander("➕ Registra Nuovo Volontario", expanded=False):
                 with st.form("nuovo_volontario", clear_on_submit=True):
-                    st.markdown("**Credenziali e Ruolo**")
+                    st.markdown(f"**Credenziali e Ruolo (Gruppo: {mio_gruppo})**")
                     c1, c2, c3 = st.columns(3)
                     username_nuovo = c1.text_input("Nome Utente * (es. mario.rossi)")
                     pwd_temp = c2.text_input("Password * (min. 6 car.)", type="password")
-                    ruolo_nuovo = c3.selectbox("Livello Accesso", ["volontario", "caposquadra", "admin"])
+                    ruolo_nuovo = c3.selectbox("Livello Accesso", ruoli_assegnabili, index=len(ruoli_assegnabili)-1)
 
                     st.markdown("**Dati Anagrafici**")
                     c4, c5, c6 = st.columns(3)
@@ -278,7 +288,7 @@ if scelta == "Anagrafica Volontari":
                     l_nascita = c8.text_input("Luogo di Nascita")
                     tel = c9.text_input("Telefono")
 
-                    indirizzo = st.text_input("Indirizzo di Residenza (Via, Civico, CAP, Città)")
+                    indirizzo = st.text_input("Indirizzo di Residenza")
 
                     st.markdown("**Patente e Documenti (Foto)**")
                     cp1, cp2 = st.columns(2)
@@ -291,13 +301,13 @@ if scelta == "Anagrafica Volontari":
 
                     st.markdown("**Dati Sanitari e Operativi**")
                     c10, c11 = st.columns([1, 2])
-                    sangue = c10.text_input("Gruppo Sanguigno (es. 0+)")
+                    sangue = c10.text_input("Gruppo Sanguigno")
                     allergie = c11.text_input("Allergie / Intolleranze")
 
                     c12, c13 = st.columns(2)
                     stato_op = c12.selectbox("Stato Attuale", ["Attivo", "Sospeso", "Inattivo"])
                     d_ult_att = c13.date_input("Data Ultima Attività / Iscrizione", value=date.today())
-                    
+
                     if st.form_submit_button("Crea Account e Scheda Volontario", type="primary"):
                         if not (nome and cognome and username_nuovo and pwd_temp):
                             st.warning("Nome, Cognome, Nome Utente e Password sono obbligatori.")
@@ -305,28 +315,20 @@ if scelta == "Anagrafica Volontari":
                             st.warning("La password deve avere almeno 6 caratteri.")
                         else:
                             try:
-                                sessione_admin = supabase.auth.get_session()
                                 user_clean = username_nuovo.strip().lower()
                                 email_fittizia = user_clean if "@" in user_clean else f"{user_clean}@pc.local"
 
-                                res_auth = supabase.auth.sign_up({
-                                    "email": email_fittizia,
-                                    "password": pwd_temp
-                                })
-
-                                if sessione_admin:
-                                    supabase.auth.set_session(
-                                        sessione_admin.access_token,
-                                        sessione_admin.refresh_token
-                                    )
+                                temp_client = create_client(st.secrets["SUPABASE_URL"], st.secrets["SUPABASE_KEY"])
+                                res_auth = temp_client.auth.sign_up({"email": email_fittizia, "password": pwd_temp})
 
                                 if res_auth.user:
                                     nuovo_vol_id = res_auth.user.id
                                     path_pat = carica_documento_storage(file_patente, nuovo_vol_id, "patente")
                                     path_ci = carica_documento_storage(file_ci, nuovo_vol_id, "ci")
 
-                                    supabase.table("volontari").upsert({
+                                    temp_client.table("volontari").upsert({
                                         "id": nuovo_vol_id,
+                                        "gruppo": mio_gruppo,
                                         "username": user_clean,
                                         "email": email_fittizia,
                                         "nome": nome.strip(),
@@ -347,24 +349,25 @@ if scelta == "Anagrafica Volontari":
                                         "foto_ci_path": path_ci
                                     }).execute()
 
-                                    st.success(f"Account creato per {nome} {cognome}! Utente: {user_clean}")
+                                    st.success(f"Account creato per {nome} {cognome} nel gruppo {mio_gruppo}!")
                                     st.rerun()
                                 else:
-                                    st.error("Impossibile creare l'utente. Verifica che il Nome Utente non sia già esistente.")
+                                    st.error("Impossibile creare l'utente. Verifica che il Nome Utente non sia già in uso.")
                             except Exception as e:
                                 st.error(f"Errore creazione utente: {e}")
 
-    volontari_data = supabase.table("volontari").select("*").order("cognome").execute().data
+    # Carica solo i volontari del gruppo attivo
+    volontari_data = supabase.table("volontari").select("*").eq("gruppo", mio_gruppo).order("cognome").execute().data
     attestati_data = supabase.table("attestati").select("*").order("data_scadenza").execute().data
 
     if volontari_data:
-        if is_admin:
+        if puo_anagrafica:
             with col_btn2:
-                with st.expander("✏️ Modifica o Elimina Volontario", expanded=False):
-                    opz_mod = {f"{v['cognome']} {v['nome']} ({v.get('username') or 'Admin'})": v for v in volontari_data}
+                with st.expander("✏️ Modifica o Gestisci Volontario", expanded=False):
+                    opz_mod = {f"{v['cognome']} {v['nome']} ({v['ruolo'].upper()})": v for v in volontari_data}
                     sel_mod_nome = st.selectbox("Scegli volontario:", list(opz_mod.keys()))
                     v_mod = opz_mod[sel_mod_nome]
-                    
+
                     with st.form("form_modifica_vol"):
                         mc1, mc2, mc3 = st.columns(3)
                         m_nome = mc1.text_input("Nome", value=v_mod.get("nome") or "")
@@ -385,13 +388,12 @@ if scelta == "Anagrafica Volontari":
                         m_scad_pat = mcp2.date_input("Scadenza Patente", value=val_sp)
 
                         mcf1, mcf2 = st.columns(2)
-                        m_file_pat = mcf1.file_uploader("Aggiorna Foto Patente (opzionale)", type=["jpg", "jpeg", "png"], key="mod_pat")
-                        m_file_ci = mcf2.file_uploader("Aggiorna Foto Carta d'Identità (opzionale)", type=["jpg", "jpeg", "png"], key="mod_ci")
+                        m_file_pat = mcf1.file_uploader("Aggiorna Foto Patente", type=["jpg", "jpeg", "png"], key="mod_pat")
+                        m_file_ci = mcf2.file_uploader("Aggiorna Foto CI", type=["jpg", "jpeg", "png"], key="mod_ci")
 
                         mc7, mc8, mc9 = st.columns([1, 1, 2])
-                        ruoli_lista = ["volontario", "caposquadra", "admin"]
-                        idx_ruolo = ruoli_lista.index(v_mod.get("ruolo")) if v_mod.get("ruolo") in ruoli_lista else 0
-                        m_ruolo = mc7.selectbox("Livello Accesso", ruoli_lista, index=idx_ruolo)
+                        idx_ruolo = ruoli_assegnabili.index(v_mod.get("ruolo")) if v_mod.get("ruolo") in ruoli_assegnabili else len(ruoli_assegnabili)-1
+                        m_ruolo = mc7.selectbox("Livello Accesso", ruoli_assegnabili, index=idx_ruolo)
                         m_sangue = mc8.text_input("Gruppo Sanguigno", value=v_mod.get("gruppo_sanguigno") or "")
                         m_allergie = mc9.text_input("Allergie / Intolleranze", value=v_mod.get("allergie_intolleranze") or "")
 
@@ -401,12 +403,12 @@ if scelta == "Anagrafica Volontari":
                         m_stato = mc10.selectbox("Stato Attuale", stati_lista, index=idx_stato)
                         val_ua = datetime.strptime(v_mod["data_ultima_attivita"], "%Y-%m-%d").date() if v_mod.get("data_ultima_attivita") else date.today()
                         m_ult_att = mc11.date_input("Data Ultima Attività", value=val_ua)
-                        
+
                         if st.form_submit_button("Salva Modifiche", type="primary"):
                             aggiornamenti = {
                                 "nome": m_nome.strip(),
                                 "cognome": m_cognome.strip(),
-                                "codice_fiscale": m_cf.strip(),
+                                "codice_fiscale": m_cf.strip() if m_cf.strip() else None,
                                 "data_nascita": str(m_dnascita) if m_dnascita else None,
                                 "luogo_nascita": m_lnascita.strip(),
                                 "indirizzo_residenza": m_indirizzo.strip(),
@@ -428,41 +430,39 @@ if scelta == "Anagrafica Volontari":
                             st.success("Scheda aggiornata!")
                             st.rerun()
 
-                    if v_mod["id"] != st.session_state.user.id:
+                    if is_admin:
                         st.divider()
-                        st.markdown("⚠️ **Zona Pericolosa**")
-                        conferma_del = st.checkbox(f"Confermo di voler eliminare definitivamente {v_mod['nome']} {v_mod['cognome']} e il suo account", key="chk_del_vol")
+                        st.markdown("🔑 **Reimposta Password Dimenticata**")
+                        with st.form("form_reset_pwd_admin", clear_on_submit=True):
+                            rp1, rp2 = st.columns([2, 1])
+                            nuova_pwd_vol = rp1.text_input(f"Nuova password per {v_mod['nome']}", type="password")
+                            if rp2.form_submit_button("Aggiorna Password", use_container_width=True):
+                                if len(nuova_pwd_vol) < 6:
+                                    st.warning("Minimo 6 caratteri.")
+                                else:
+                                    try:
+                                        supabase.rpc("admin_reimposta_password", {
+                                            "p_volontario_id": v_mod["id"],
+                                            "p_nuova_password": nuova_pwd_vol
+                                        }).execute()
+                                        st.success("Password aggiornata!")
+                                    except Exception as e:
+                                        st.error(f"Errore: {e}")
+
+                    if is_admin and v_mod["id"] != st.session_state.user.id:
+                        st.divider()
+                        conferma_del = st.checkbox(f"Confermo eliminazione definitiva di {v_mod['nome']} {v_mod['cognome']}", key="chk_del_vol")
                         if st.button("🗑️ Elimina Volontario Definitivamente", disabled=not conferma_del):
                             try:
                                 supabase.rpc("elimina_volontario_completo", {"p_volontario_id": v_mod["id"]}).execute()
-                                st.success("Volontario eliminato dal sistema.")
+                                st.success("Volontario eliminato.")
                                 st.rerun()
                             except Exception as e:
-                                st.error(f"Errore eliminazione: {e}")
-                                
-                    # Riquadro Reset Password (Solo Admin)
-                    st.divider()
-                    st.markdown("🔑 **Reimposta Password Dimenticata**")
-                    with st.form("form_reset_pwd_admin", clear_on_submit=True):
-                        rp1, rp2 = st.columns([2, 1])
-                        nuova_pwd_vol = rp1.text_input(f"Nuova password per {v_mod['nome']} (min. 6 car.)", type="password")
-                        if rp2.form_submit_button("Aggiorna Password", use_container_width=True):
-                            if len(nuova_pwd_vol) < 6:
-                                st.warning("Minimo 6 caratteri.")
-                            else:
-                                try:
-                                    supabase.rpc("admin_reimposta_password", {
-                                        "p_volontario_id": v_mod["id"],
-                                        "p_nuova_password": nuova_pwd_vol
-                                    }).execute()
-                                    st.success(f"Password aggiornata per {v_mod['nome']} {v_mod['cognome']}!")
-                                except Exception as e:
-                                    st.error(f"Errore: {e}")
-                                    
+                                st.error(f"Errore: {e}")
+
         righe = []
         for v in volontari_data:
-            puo_vedere_sensibili = is_caposquadra or (v["id"] == st.session_state.user.id)
-
+            puo_vedere_sensibili = is_caposquadra or puo_anagrafica or (v["id"] == st.session_state.user.id)
             ult_att_str = v.get("data_ultima_attivita")
             if ult_att_str:
                 gg_inatt = (date.today() - datetime.strptime(ult_att_str, "%Y-%m-%d").date()).days
@@ -477,11 +477,7 @@ if scelta == "Anagrafica Volontari":
             pat_scad = calcola_stato_scadenza(v.get("scadenza_patente")) if v.get("scadenza_patente") else ""
             patente_txt = f"{pat_cat} ({pat_scad})" if pat_scad else pat_cat
 
-            note_sanitarie = "🔒 Riservato"
-            indirizzo_vis = "🔒 Riservato"
-            cf_vis = "🔒 Riservato"
-            nascita_vis = "🔒 Riservato"
-
+            note_sanitarie = indirizzo_vis = cf_vis = nascita_vis = "🔒 Riservato"
             if puo_vedere_sensibili:
                 all_txt = v.get("allergie_intolleranze") or "Nessuna"
                 gr_txt = f" (Gr. {v['gruppo_sanguigno']})" if v.get("gruppo_sanguigno") else ""
@@ -508,13 +504,12 @@ if scelta == "Anagrafica Volontari":
         st.dataframe(pd.DataFrame(righe), use_container_width=True, hide_index=True)
 
         st.divider()
-
         opzioni_vol = {f"{v['cognome']} {v['nome']}": v for v in volontari_data}
-        vol_scelto_nome = st.selectbox("Seleziona un volontario per visualizzare Documenti (Foto) e Corsi:", list(opzioni_vol.keys()))
+        vol_scelto_nome = st.selectbox("Seleziona un volontario per Documenti e Corsi:", list(opzioni_vol.keys()))
         vol_scelto = opzioni_vol[vol_scelto_nome]
         vol_scelto_id = vol_scelto["id"]
 
-        if is_caposquadra or (vol_scelto_id == st.session_state.user.id):
+        if is_caposquadra or puo_anagrafica or (vol_scelto_id == st.session_state.user.id):
             st.subheader(f"🪪 Documenti Allegati di {vol_scelto_nome}")
             cdoc1, cdoc2 = st.columns(2)
             with cdoc1:
@@ -531,7 +526,7 @@ if scelta == "Anagrafica Volontari":
                     st.info("Nessuna foto Carta d'Identità caricata.")
 
         st.subheader(f"🎓 Corsi e Attestati di {vol_scelto_nome}")
-        if is_admin:
+        if puo_anagrafica:
             with st.form("nuovo_corso", clear_on_submit=True):
                 cc1, cc2, cc3, cc4 = st.columns([2, 1, 1, 1])
                 corso = cc1.text_input("Nome Corso (es. Antincendio, Patente C)")
@@ -555,7 +550,7 @@ if scelta == "Anagrafica Volontari":
             for a in att_vol:
                 col_a, col_b = st.columns([4, 1])
                 col_a.write(f"**{a['nome_corso']}** — {calcola_stato_scadenza(a.get('data_scadenza'))}")
-                if is_admin:
+                if puo_anagrafica:
                     if col_b.button("Elimina", key=f"del_att_{a['id']}"):
                         supabase.table("attestati").delete().eq("id", a["id"]).execute()
                         st.rerun()
@@ -564,7 +559,7 @@ if scelta == "Anagrafica Volontari":
 # 2. MEZZI E ATTREZZATURE
 # ==========================================
 elif scelta == "Mezzi e Attrezzature":
-    st.header("🚒 Anagrafica Mezzi e Attrezzature")
+    st.header(f"🚒 Mezzi e Attrezzature — {mio_gruppo}")
 
     def carica_foto_mezzo(file_obj):
         if file_obj is None:
@@ -583,7 +578,8 @@ elif scelta == "Mezzi e Attrezzature":
         desc = f"{m.get('marca') or ''} {m.get('modello') or ''}".strip() or m.get("marca_modello") or m.get("nome") or ""
         return f"{ident} - {desc}"
 
-    mezzi = supabase.table("mezzi_attrezzature").select("*").order("pos_gruppo").execute().data
+    # Carica solo i mezzi del gruppo attivo
+    mezzi = supabase.table("mezzi_attrezzature").select("*").eq("gruppo", mio_gruppo).order("pos_gruppo").execute().data
     anomalie = supabase.table("anomalie_mezzi").select("*").order("data_segnalazione", desc=True).execute().data
 
     # --- BANNER ALERT SCADENZE ---
@@ -609,8 +605,8 @@ elif scelta == "Mezzi e Attrezzature":
             for avv in avvisi_scadenze:
                 st.markdown(avv)
 
-    # --- PANNELLI ADMIN E CAPOSQUADRA ---
-    if is_admin or is_caposquadra:
+    # --- PANNELLI CREAZIONE E MODIFICA (Superadmin, Admin, Coordinatore) ---
+    if puo_mezzi_edit:
         col_m1, col_m2 = st.columns(2)
         
         with col_m1:
@@ -652,6 +648,7 @@ elif scelta == "Mezzi e Attrezzature":
                             nome_completo = f"{marca.strip()} {modello.strip()}".strip()
                             ident_principale = targa.strip() if targa.strip() else matricola.strip()
                             supabase.table("mezzi_attrezzature").insert({
+                                "gruppo": mio_gruppo,
                                 "nome": nome_completo,
                                 "marca": marca.strip(),
                                 "modello": modello.strip(),
@@ -670,13 +667,13 @@ elif scelta == "Mezzi e Attrezzature":
                                 "prossima_manutenzione": str(prox_manut) if prox_manut else None,
                                 "stato": stato_m
                             }).execute()
-                            st.success(f"{tipo_scelto} salvato!")
+                            st.success(f"{tipo_scelto} salvato nel gruppo {mio_gruppo}!")
                             st.rerun()
                         else:
                             st.warning("Inserisci almeno Marca o Modello.")
 
         with col_m2:
-            with st.expander("✏️ Modifica Dati, Foto o Scadenze Esistenti", expanded=True):
+            with st.expander("✏️ Modifica Dati, Foto o Scadenze Esistenti", expanded=False):
                 if not mezzi:
                     st.info("Salva prima almeno un mezzo o attrezzatura per poterlo modificare.")
                 else:
@@ -758,6 +755,7 @@ elif scelta == "Mezzi e Attrezzature":
                             supabase.table("mezzi_attrezzature").delete().eq("id", m_edit["id"]).execute()
                             st.success("Elemento eliminato.")
                             st.rerun()
+
     if mezzi:
         lista_pos = sorted(list(set([m.get("pos_gruppo") or "Senza POS" for m in mezzi])))
         filtro_pos = st.multiselect("Filtra per POS / Gruppo Emergenza:", lista_pos, default=lista_pos)
@@ -834,7 +832,8 @@ elif scelta == "Mezzi e Attrezzature":
                         st.rerun()
 
         st.subheader("🔧 Guasti e Anomalie Segnalate")
-        anomalie_aperte = [a for a in anomalie if not a.get("risolta")]
+        ids_mezzi_gruppo = [m["id"] for m in mezzi]
+        anomalie_aperte = [a for a in anomalie if not a.get("risolta") and a.get("mezzo_id") in ids_mezzi_gruppo]
         if not anomalie_aperte:
             st.success("Nessun guasto aperto su mezzi e attrezzature.")
         else:
@@ -848,31 +847,29 @@ elif scelta == "Mezzi e Attrezzature":
                         supabase.table("anomalie_mezzi").update({"risolta": True}).eq("id", an["id"]).execute()
                         st.rerun()
     else:
-        st.info("Nessun mezzo o attrezzatura registrato. Usa il pulsante qui sopra per iniziare.")
-
+        st.info("Nessun mezzo o attrezzatura registrato per questo gruppo.")
 # ==========================================
-# 3. MISSIONI E 4. CALENDARIO EVENTI
+# 3. MISSIONI OPERATIVE
 # ==========================================
 elif scelta == "Missioni":
-    st.header("🚨 Gestione Missioni Operative")
+    st.header(f"🚨 Gestione Missioni Operative — {mio_gruppo}")
 
-    volontari_all = supabase.table("volontari").select("*").order("cognome").execute().data
-    mezzi_all = supabase.table("mezzi_attrezzature").select("*").order("pos_gruppo").execute().data
+    volontari_all = supabase.table("volontari").select("*").eq("gruppo", mio_gruppo).order("cognome").execute().data
+    mezzi_all = supabase.table("mezzi_attrezzature").select("*").eq("gruppo", mio_gruppo).order("pos_gruppo").execute().data
 
     mappa_vol = {v["id"]: f"{v['cognome']} {v['nome']}" for v in volontari_all}
     opz_vol_nomi = {f"{v['cognome']} {v['nome']}": v["id"] for v in volontari_all}
 
-    # --- POPUP / DIALOG DI CONFERMA PRESENZE ALLA CHIUSURA MISSIONE PROGRAMMATA ---
     @st.dialog("Verifica Presenze Effettive - Chiusura Missione")
     def dialog_chiudi_missione(missione_obj):
         st.write(f"**Missione Programmata N° {missione_obj.get('numero_missione')} — {missione_obj['titolo']}**")
-        st.info("Deseleziona eventuali volontari che erano previsti ma non hanno partecipato. Solo ai presenti confermati verrà aggiornata la data di ultima attività.")
+        st.info("Deseleziona eventuali volontari che non hanno partecipato. Solo ai presenti confermati verrà aggiornata la data di ultima attività.")
         
         ids_previsti = missione_obj.get("volontari_ids") or []
         confermati_ids = []
         
         if not ids_previsti:
-            st.warning("Nessun volontario era stato associato a questa missione.")
+            st.warning("Nessun volontario associato.")
         else:
             for vid in ids_previsti:
                 nome_v = mappa_vol.get(vid, "Volontario")
@@ -883,28 +880,21 @@ elif scelta == "Missioni":
 
         if st.button("Conferma Presenze e Chiudi Missione", type="primary", use_container_width=True):
             data_rif = (missione_obj.get("data_fine") or missione_obj["data_inizio"])[:10]
-            
-            # Aggiorna la missione come Chiusa con i soli presenti effettivi
             supabase.table("missioni_eventi").update({
                 "stato_missione": "Chiuso",
                 "volontari_ids": confermati_ids,
                 "note_report": note_chiusura
             }).eq("id", missione_obj["id"]).execute()
 
-            # Azzera il contatore di inattività ai volontari effettivamente presenti
             for vid in confermati_ids:
-                supabase.table("volontari").update({
-                    "data_ultima_attivita": data_rif
-                }).eq("id", vid).execute()
+                supabase.table("volontari").update({"data_ultima_attivita": data_rif}).eq("id", vid).execute()
 
             st.success("Missione chiusa e presenze registrate!")
             st.rerun()
 
-    # --- CREAZIONE MISSIONI (CAPOSQUADRA E ADMIN) ---
     if is_caposquadra:
-        tab_ist, tab_prog = st.tabs(["⚡ Nuova Missione Istantanea (Emergenza)", "📋 Nuova Missione Programmata (Solo Admin)"])
+        tab_ist, tab_prog = st.tabs(["⚡ Nuova Missione Istantanea (Emergenza)", "📋 Nuova Missione Programmata"])
 
-        # TAB 1: MISSIONE ISTANTANEA (Caposquadra e Admin)
         with tab_ist:
             with st.form("form_missione_istantanea", clear_on_submit=True):
                 st.subheader("Registra Emergenza / Missione Istantanea")
@@ -918,7 +908,7 @@ elif scelta == "Missioni":
                 d_fin = c5.date_input("Data Fine", value=date.today())
                 o_fin = c6.time_input("Ora Fine", value=datetime.now().time())
 
-                tipo_att = st.text_input("Tipo di Attività Svolta * (es. Taglio alberi, Prosciugamento, Ricerca dispersi)")
+                tipo_att = st.text_input("Tipo di Attività Svolta *")
                 vol_presenti_nomi = st.multiselect("Volontari Presenti *", list(opz_vol_nomi.keys()))
                 note_ist = st.text_area("Note Operative")
 
@@ -926,6 +916,7 @@ elif scelta == "Missioni":
                     if nome_ev and luogo_ev and tipo_att and vol_presenti_nomi:
                         ids_sel = [opz_vol_nomi[n] for n in vol_presenti_nomi]
                         supabase.table("missioni_eventi").insert({
+                            "gruppo": mio_gruppo,
                             "titolo": nome_ev.strip(),
                             "tipo": "Emergenza",
                             "categoria_missione": "Istantanea",
@@ -941,27 +932,22 @@ elif scelta == "Missioni":
                             "stato_missione": "Chiuso"
                         }).execute()
 
-                        # Azzera inattività ai volontari presenti
                         for vid in ids_sel:
                             supabase.table("volontari").update({"data_ultima_attivita": str(d_fin)}).eq("id", vid).execute()
 
-                        st.success("Missione istantanea registrata e presenze aggiornate!")
+                        st.success("Missione istantanea registrata!")
                         st.rerun()
                     else:
-                        st.warning("Compila Nome Evento, Luogo, Tipo Attività e seleziona almeno un volontario.")
+                        st.warning("Compila Nome Evento, Luogo, Tipo Attività e seleziona i volontari.")
 
-        # TAB 2: MISSIONE PROGRAMMATA (Solo Admin)
         with tab_prog:
-            if not is_admin:
-                st.info("🔒 Solo gli Amministratori possono creare Missioni Programmate.")
+            if not puo_missioni_prog:
+                st.info("🔒 Solo Superadmin, Admin e Coordinatori possono creare Missioni Programmate.")
             else:
-                # Calcola il prossimo numero progressivo automatico
-                res_num = supabase.rpc("prossimo_numero_missione").execute()
+                res_num = supabase.rpc("prossimo_numero_missione", {"p_gruppo": mio_gruppo}).execute()
                 num_prossimo = res_num.data if res_num.data else 1
 
-                st.subheader(f"Pianifica Missione Programmata — N° {num_prossimo}")
-                
-                # Selezioni fuori dal form per aggiornare dinamicamente autisti e mezzi del POS
+                st.subheader(f"Pianifica Missione Programmata — N° {num_prossimo} ({mio_gruppo})")
                 p_c1, p_c2 = st.columns(2)
                 p_nome = p_c1.text_input("Nome Evento / Servizio *", key="prog_nome")
                 p_luogo = p_c2.text_input("Luogo / Comune *", key="prog_luogo")
@@ -974,17 +960,15 @@ elif scelta == "Missioni":
 
                 p_att = st.text_input("Tipo di Attività Prevista *", key="prog_att")
 
-                # Scelta Caposquadra e Volontari
-                capi_squadra = [v for v in volontari_all if v.get("ruolo") in ["caposquadra", "admin"]]
+                capi_squadra = [v for v in volontari_all if v.get("ruolo") in ["superadmin", "admin", "coordinatore", "caposquadra"]]
                 opz_capi = {f"{v['cognome']} {v['nome']} ({v['ruolo'].upper()})": v["id"] for v in capi_squadra}
                 
                 pc_sq1, pc_sq2 = st.columns([1, 2])
                 p_capo_nome = pc_sq1.selectbox("Caposquadra Responsabile *", list(opz_capi.keys()) if opz_capi else ["Nessuno"])
                 p_vol_nomi = pc_sq2.multiselect("Volontari Convocati *", list(opz_vol_nomi.keys()), key="prog_vols")
 
-                # Selezione POS e Autisti per i mezzi del POS scelto
                 lista_pos_disp = sorted(list(set([m.get("pos_gruppo") for m in mezzi_all if m.get("pos_gruppo")])))
-                p_pos_scelti = st.multiselect("POS / Gruppi Attrezzature coinvolt*", lista_pos_disp, key="prog_pos")
+                p_pos_scelti = st.multiselect("POS / Gruppi Attrezzature coinvolti", lista_pos_disp, key="prog_pos")
 
                 autisti_assegnati = {}
                 if p_pos_scelti:
@@ -1007,6 +991,7 @@ elif scelta == "Missioni":
                         capo_id = opz_capi.get(p_capo_nome)
                         
                         supabase.table("missioni_eventi").insert({
+                            "gruppo": mio_gruppo,
                             "titolo": p_nome.strip(),
                             "tipo": "Missione Programmata",
                             "categoria_missione": "Programmata",
@@ -1038,17 +1023,15 @@ elif scelta == "Missioni":
     st.subheader("📋 Registro Missioni")
 
     filtro_stato_m = st.radio("Filtra stato (le Istantanee sono sempre Chiuse):", ["Tutte", "Da fare", "Chiuso"], horizontal=True)
-    missioni_reg = supabase.table("missioni_eventi").select("*").in_("categoria_missione", ["Istantanea", "Programmata"]).order("data_inizio", desc=True).execute().data
+    missioni_reg = supabase.table("missioni_eventi").select("*").eq("gruppo", mio_gruppo).in_("categoria_missione", ["Istantanea", "Programmata"]).order("data_inizio", desc=True).execute().data
 
     if missioni_reg:
         for m_ev in missioni_reg:
             cat = m_ev.get("categoria_missione") or "Istantanea"
-            # Le missioni istantanee sono sempre chiuse
             stato_m_att = "Chiuso" if cat == "Istantanea" else (m_ev.get("stato_missione") or "Da fare")
             if filtro_stato_m != "Tutte" and stato_m_att != filtro_stato_m:
                 continue
 
-            cat = m_ev.get("categoria_missione") or "Istantanea"
             num_txt = f"N° {m_ev['numero_missione']} — " if cat == "Programmata" and m_ev.get("numero_missione") else ""
             badge_stato = "🟡 DA FARE" if stato_m_att == "Da fare" else "🟢 CHIUSO"
 
@@ -1064,7 +1047,6 @@ elif scelta == "Missioni":
                         capo_nome = mappa_vol.get(m_ev.get("caposquadra_id"), "Non assegnato")
                         pos_str = ", ".join(m_ev.get("pos_selezionati") or []) or "Nessuno"
                         st.write(f"👮 **Caposquadra:** {capo_nome} | 🚒 **POS:** {pos_str}")
-
                         autisti_dict = m_ev.get("autisti_mezzi") or {}
                         if autisti_dict:
                             autisti_str = " | ".join([f"{mezzo}: **{autista}**" for mezzo, autista in autisti_dict.items()])
@@ -1077,31 +1059,29 @@ elif scelta == "Missioni":
                         st.caption(f"📝 Note: {m_ev['note_report']}")
 
                 with col_m2:
-                    if is_admin and cat == "Programmata" and stato_m_att == "Da fare":
+                    if puo_missioni_prog and cat == "Programmata" and stato_m_att == "Da fare":
                         if st.button("✅ Chiudi e Verifica Presenze", key=f"close_btn_{m_ev['id']}", type="primary"):
                             dialog_chiudi_missione(m_ev)
-
                     if is_admin:
                         if st.button("🗑️ Elimina", key=f"del_m_{m_ev['id']}"):
                             supabase.table("missioni_eventi").delete().eq("id", m_ev["id"]).execute()
                             st.rerun()
     else:
-        st.info("Nessuna missione registrata al momento.")
+        st.info("Nessuna missione registrata per questo gruppo.")
 
 # ==========================================
-# 4. CALENDARIO EVENTI E ADESIONI (GRIGLIA MENSILE + LISTA)
+# 4. CALENDARIO EVENTI E ADESIONI
 # ==========================================
 elif scelta == "Calendario Eventi":
     import calendar
-    st.header("📅 Calendario Eventi e Disponibilità")
+    st.header(f"📅 Calendario Eventi e Disponibilità — {mio_gruppo}")
 
-    volontari_cal = supabase.table("volontari").select("id, nome, cognome").execute().data
+    volontari_cal = supabase.table("volontari").select("id, nome, cognome").eq("gruppo", mio_gruppo).execute().data
     mappa_nomi_cal = {v["id"]: f"{v['cognome']} {v['nome']}" for v in volontari_cal}
     mio_id = st.session_state.user.id
 
-    # --- CREAZIONE EVENTO (SOLO ADMIN) ---
-    if is_admin:
-        with st.expander("➕ Aggiungi Evento al Calendario (Solo Admin)", expanded=False):
+    if puo_calendario_edit:
+        with st.expander("➕ Aggiungi Evento al Calendario", expanded=False):
             with st.form("nuovo_evento_cal", clear_on_submit=True):
                 c1, c2 = st.columns([2, 1])
                 titolo = c1.text_input("Titolo / Oggetto Evento *")
@@ -1117,6 +1097,7 @@ elif scelta == "Calendario Eventi":
                 if st.form_submit_button("Pubblica sul Calendario", type="primary"):
                     if titolo:
                         supabase.table("missioni_eventi").insert({
+                            "gruppo": mio_gruppo,
                             "titolo": titolo.strip(),
                             "tipo": tipo_ev,
                             "categoria_missione": "Evento",
@@ -1127,14 +1108,11 @@ elif scelta == "Calendario Eventi":
                             "note_report": note,
                             "stato_missione": "Da fare"
                         }).execute()
-                        st.success("Evento pubblicato sul calendario!")
+                        st.success("Evento pubblicato!")
                         st.rerun()
-                    else:
-                        st.warning("Inserisci almeno il titolo dell'evento.")
 
-    eventi_cal = supabase.table("missioni_eventi").select("*").order("data_inizio", desc=False).execute().data
+    eventi_cal = supabase.table("missioni_eventi").select("*").eq("gruppo", mio_gruppo).order("data_inizio", desc=False).execute().data
 
-    # --- SELETTORE MESE E ANNO PER LA GRIGLIA ---
     mesi_italiano = [
         "Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno",
         "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"
@@ -1144,17 +1122,14 @@ elif scelta == "Calendario Eventi":
     mese_cal_num = mesi_italiano.index(mese_cal_nome) + 1
     anno_cal_num = sel_c2.number_input("Anno:", min_value=2024, max_value=2035, value=date.today().year, step=1)
 
-    # --- DISEGNO GRIGLIA CALENDARIO MENSILE (LUN-DOM) ---
     st.subheader(f"🗓️ {mese_cal_nome} {anno_cal_num}")
     st.caption("Legenda: 🔴 Emergenza | 🟡 Missione Programmata | 🔵 Evento / Esercitazione / Riunione")
 
-    # Intestazione giorni della settimana
     giorni_sett = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"]
     cols_header = st.columns(7)
     for idx_g, g_nome in enumerate(giorni_sett):
         cols_header[idx_g].markdown(f"<div style='text-align:center; font-weight:bold; background:#1e293b; color:white; padding:6px; border-radius:6px;'>{g_nome}</div>", unsafe_allow_html=True)
 
-    # Matrice delle settimane del mese
     cal_matrix = calendar.monthcalendar(anno_cal_num, mese_cal_num)
     oggi = date.today()
 
@@ -1170,7 +1145,6 @@ elif scelta == "Calendario Eventi":
                     bordo = "2px solid #2563eb" if is_oggi else "1px solid #cbd5e1"
                     sfondo = "#eff6ff" if is_oggi else "white"
 
-                    # Trova eventi attivi in questo giorno
                     badge_eventi_html = ""
                     for ev in eventi_cal:
                         d_ini = datetime.strptime(ev["data_inizio"][:10], "%Y-%m-%d").date()
@@ -1191,8 +1165,6 @@ elif scelta == "Calendario Eventi":
                     )
 
     st.divider()
-
-    # --- DETTAGLIO EVENTI DEL MESE E PULSANTI ADESIONE ---
     st.subheader(f"📋 Dettagli e Adesioni — {mese_cal_nome} {anno_cal_num}")
 
     primo_giorno_mese = date(anno_cal_num, mese_cal_num, 1)
@@ -1277,22 +1249,20 @@ elif scelta == "Calendario Eventi":
         st.info(f"Nessun evento o missione in programma per {mese_cal_nome} {anno_cal_num}.")
 
 # ==========================================
-# 5. GRAFICI E REPORT (Admin e Caposquadra)
+# 5. GRAFICI E REPORT (Superadmin, Admin, Segreteria, Coordinatore)
 # ==========================================
-elif scelta == "Grafici e Report" and is_admin:
-    st.header("📊 Report Interventi e Calendario Presenze")
+elif scelta == "Grafici e Report" and puo_report:
+    st.header(f"📊 Report Interventi e Presenze — {mio_gruppo}")
 
-    vol_all = supabase.table("volontari").select("*").order("cognome").execute().data
-    ev_all = supabase.table("missioni_eventi").select("*").execute().data
+    vol_all = supabase.table("volontari").select("*").eq("gruppo", mio_gruppo).order("cognome").execute().data
+    ev_all = supabase.table("missioni_eventi").select("*").eq("gruppo", mio_gruppo).execute().data
 
-    # Considera solo le missioni/eventi effettivamente svolti (stato Chiuso)
     missioni_chiuse = [
         e for e in ev_all
         if (e.get("stato_missione") or "Chiuso") == "Chiuso"
         and e.get("categoria_missione") in ["Istantanea", "Programmata"]
     ]
 
-    # --- FILTRI ANNO E MESE ---
     anni_disp = sorted(list(set([int(e["data_inizio"][:4]) for e in missioni_chiuse if e.get("data_inizio")] + [date.today().year])), reverse=True)
     mesi_lista = [
         "Tutto l'anno", "Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno",
@@ -1302,9 +1272,8 @@ elif scelta == "Grafici e Report" and is_admin:
     f1, f2 = st.columns(2)
     anno_scelto = f1.selectbox("Seleziona Anno:", anni_disp)
     mese_scelto_nome = f2.selectbox("Seleziona Periodo / Mese:", mesi_lista)
-    mese_num = mesi_lista.index(mese_scelto_nome)  # 0 = Tutto l'anno, 1..12 = Mese
+    mese_num = mesi_lista.index(mese_scelto_nome)
 
-    # Filtra le missioni per anno e mese
     missioni_filtrate = []
     for m in missioni_chiuse:
         d_str = m.get("data_inizio")
@@ -1315,21 +1284,17 @@ elif scelta == "Grafici e Report" and is_admin:
             if mese_num == 0 or dt.month == mese_num:
                 missioni_filtrate.append(m)
 
-    # Funzione calcolo durata in ore di una missione
     def calcola_ore_missione(m):
         try:
             d1 = datetime.strptime(m["data_inizio"][:10], "%Y-%m-%d").date()
             d2 = datetime.strptime((m.get("data_fine") or m["data_inizio"])[:10], "%Y-%m-%d").date()
             o1 = datetime.strptime((m.get("ora_inizio") or "00:00")[:5], "%H:%M").time()
             o2 = datetime.strptime((m.get("ora_fine") or "00:00")[:5], "%H:%M").time()
-            inizio_dt = datetime.combine(d1, o1)
-            fine_dt = datetime.combine(d2, o2)
-            diff = (fine_dt - inizio_dt).total_seconds() / 3600.0
+            diff = (datetime.combine(d2, o2) - datetime.combine(d1, o1)).total_seconds() / 3600.0
             return round(max(diff, 0.0), 1)
         except Exception:
             return 0.0
 
-    # --- CONTATORI INTERVENTI ---
     tot_interventi = len(missioni_filtrate)
     tot_istantanee = len([m for m in missioni_filtrate if m.get("categoria_missione") == "Istantanea"])
     tot_programmate = len([m for m in missioni_filtrate if m.get("categoria_missione") == "Programmata"])
@@ -1343,7 +1308,6 @@ elif scelta == "Grafici e Report" and is_admin:
 
     st.divider()
 
-    # --- GRAFICO ANDAMENTO ---
     if mese_num == 0:
         st.subheader(f"📈 Andamento Mensile Interventi — Anno {anno_scelto}")
         conteggio_mesi = {mesi_lista[i]: 0 for i in range(1, 13)}
@@ -1356,14 +1320,11 @@ elif scelta == "Grafici e Report" and is_admin:
         st.subheader(f"📊 Tipologia Attività — {mese_scelto_nome} {anno_scelto}")
         if missioni_filtrate:
             attivita_list = [m.get("tipo_attivita") or "Non specificata" for m in missioni_filtrate]
-            df_att = pd.Series(attivita_list).value_counts()
-            st.bar_chart(df_att)
+            st.bar_chart(pd.Series(attivita_list).value_counts())
         else:
             st.info("Nessun intervento registrato in questo mese.")
 
     st.divider()
-
-    # --- CALENDARIO PRESENZE VOLONTARI ---
     st.subheader(f"🗓️ Calendario Presenze Volontari ({mese_scelto_nome} {anno_scelto})")
 
     if vol_all:
@@ -1375,7 +1336,6 @@ elif scelta == "Grafici e Report" and is_admin:
             ore_tot = 0.0
 
             if mese_num == 0:
-                # Vista Annuale: colonne Gennaio .. Dicembre
                 for m_idx in range(1, 13):
                     nome_col = mesi_lista[m_idx][:3]
                     count_m = 0
@@ -1386,7 +1346,6 @@ elif scelta == "Grafici e Report" and is_admin:
                             ore_tot += calcola_ore_missione(m)
                     riga[nome_col] = count_m if count_m > 0 else "-"
             else:
-                # Vista Mensile: colonne giorni 1 .. 31
                 import calendar
                 giorni_nel_mese = calendar.monthrange(anno_scelto, mese_num)[1]
                 giorni_presente = set()
@@ -1407,13 +1366,12 @@ elif scelta == "Grafici e Report" and is_admin:
         df_presenze = pd.DataFrame(righe_presenze)
         st.dataframe(df_presenze, use_container_width=True, hide_index=True)
 
-        # Pulsante esportazione CSV / Excel
         csv_data = df_presenze.to_csv(index=False, sep=";").encode("utf-8-sig")
         st.download_button(
             label="📥 Scarica Calendario Presenze (Excel / CSV)",
             data=csv_data,
-            file_name=f"presenze_pc_{anno_scelto}_{mese_scelto_nome.lower().replace(' ', '_')}.csv",
+            file_name=f"presenze_{mio_gruppo.lower()}_{anno_scelto}_{mese_scelto_nome.lower().replace(' ', '_')}.csv",
             mime="text/csv"
         )
     else:
-        st.info("Nessun volontario presente in anagrafica.")
+        st.info("Nessun volontario presente in questo gruppo.")

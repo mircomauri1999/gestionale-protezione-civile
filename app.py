@@ -159,17 +159,6 @@ banner_feste_e_auguri()
 
 # Menu Laterale con chiusura automatica alla selezione
 with st.sidebar:
-    st.markdown(
-        """
-        <div style="text-align:center; padding: 10px; background:#1e3a8a; border-radius:10px; border: 2px solid #facc15; margin-bottom:15px;">
-            <div style="font-size:2rem;">🛡️</div>
-            <div style="font-weight:bold; font-size:1.1rem; color:#facc15 !important;">PROTEZIONE CIVILE</div>
-            <div style="font-size:0.8rem; color:#cbd5e1 !important;">Gestionale Operativo</div>
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
-
     nome_completo_sidebar = f"{profilo.get('nome', '')} {profilo.get('cognome', '')}".strip()
     st.markdown(
         f"""

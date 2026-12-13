@@ -1214,15 +1214,16 @@ elif scelta == "Calendario Eventi":
     if puo_calendario_edit:
         with st.expander("➕ Aggiungi Evento al Calendario", expanded=False):
             with st.form("nuovo_evento_cal", clear_on_submit=True):
-                c1, c2 = st.columns([2, 1])
+                c1, c2, c3 = st.columns([2, 1, 1])
                 titolo = c1.text_input("Titolo / Oggetto Evento *")
                 tipo_ev = c2.selectbox("Tipologia", ["Esercitazione", "Riunione", "Manutenzione", "Corso / Formazione", "Altro"])
+                luogo = c3.text_input("Luogo / Sede")
 
-                c3, c4, c5, c6 = st.columns(4)
-                d_inizio = c3.date_input("Data Inizio", value=date.today())
-                o_inizio = c4.time_input("Ora Inizio", value=datetime.now().time())
-                d_fine = c5.date_input("Data Fine", value=date.today())
-                luogo = c6.text_input("Luogo / Sede")
+                c4, c5, c6, c7 = st.columns(4)
+                d_inizio = c4.date_input("Data Inizio", value=date.today())
+                o_inizio = c5.time_input("Ora Inizio", value=datetime.now().time())
+                d_fine = c6.date_input("Data Fine", value=date.today())
+                o_fine = c7.time_input("Ora Fine", value=datetime.now().time())
 
                 note = st.text_area("Descrizione / Note per i volontari")
                 if st.form_submit_button("Pubblica sul Calendario", type="primary"):
@@ -1235,12 +1236,14 @@ elif scelta == "Calendario Eventi":
                             "data_inizio": str(d_inizio),
                             "data_fine": str(d_fine),
                             "ora_inizio": str(o_inizio)[:5],
+                            "ora_fine": str(o_fine)[:5],
                             "luogo": luogo.strip(),
                             "note_report": note,
                             "stato_missione": "Da fare"
                         }).execute()
                         st.success("Evento pubblicato!")
                         st.rerun()
+
 
     eventi_cal = supabase.table("missioni_eventi").select("*").eq("gruppo", mio_gruppo).order("data_inizio", desc=False).execute().data
 
@@ -1406,7 +1409,13 @@ elif scelta == "Calendario Eventi":
         for ev in eventi_del_mese:
             cat = ev.get("categoria_missione") or "Evento"
             num_p = f"N° {ev['numero_missione']} — " if ev.get("numero_missione") else ""
-            ora_txt = f" ore {ev['ora_inizio'][:5]}" if ev.get("ora_inizio") else ""
+            if ev.get("ora_inizio") and ev.get("ora_fine"):
+                ora_txt = f" ({ev['ora_inizio'][:5]} - {ev['ora_fine'][:5]})"
+            elif ev.get("ora_inizio"):
+                ora_txt = f" ore {ev['ora_inizio'][:5]}"
+            else:
+                ora_txt = ""
+
             data_ev_fine = (ev.get("data_fine") or ev["data_inizio"])[:10]
 
             presenti_ids = list(ev.get("adesioni_presenti") or [])

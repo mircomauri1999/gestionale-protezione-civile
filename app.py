@@ -18,7 +18,9 @@ if "user" not in st.session_state:
 if "profilo" not in st.session_state:
     st.session_state.profilo = None
 
-def carica_profilo(user_id):
+def carica_profilo(user_id, sessione=None):
+    if sessione:
+        supabase.postgrest.auth(sessione.access_token)
     res = supabase.table("volontari").select("*").eq("id", user_id).execute()
     if res.data:
         return res.data[0]

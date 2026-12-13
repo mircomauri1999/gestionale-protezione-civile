@@ -103,9 +103,25 @@ is_caposquadra = ruolo in ["admin", "caposquadra"]
 st.markdown(
     """
     <style>
+    /* Barra superiore blu istituzionale con bordo giallo */
     header[data-testid="stHeader"] {
         background-color: #1e3a8a;
         border-bottom: 3px solid #facc15;
+    }
+
+    /* Inserisce lo scudo e il titolo nella barra blu superiore */
+    header[data-testid="stHeader"]::before {
+        content: "🛡️ PROTEZIONE CIVILE — Gestionale Operativo";
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        color: #facc15;
+        font-weight: bold;
+        font-size: 1.05rem;
+        letter-spacing: 0.5px;
+        white-space: nowrap;
+        pointer-events: none;
     }
     div.stButton > button[kind="primary"] {
         background-color: #1d4ed8;
@@ -993,12 +1009,14 @@ elif scelta == "Missioni":
     st.divider()
     st.subheader("📋 Registro Missioni")
 
-    filtro_stato_m = st.radio("Mostra:", ["Tutte", "Da fare", "Chiuso"], horizontal=True)
+    filtro_stato_m = st.radio("Filtra stato (le Istantanee sono sempre Chiuse):", ["Tutte", "Da fare", "Chiuso"], horizontal=True)
     missioni_reg = supabase.table("missioni_eventi").select("*").in_("categoria_missione", ["Istantanea", "Programmata"]).order("data_inizio", desc=True).execute().data
 
     if missioni_reg:
         for m_ev in missioni_reg:
-            stato_m_att = m_ev.get("stato_missione") or "Chiuso"
+            cat = m_ev.get("categoria_missione") or "Istantanea"
+            # Le missioni istantanee sono sempre chiuse
+            stato_m_att = "Chiuso" if cat == "Istantanea" else (m_ev.get("stato_missione") or "Da fare")
             if filtro_stato_m != "Tutte" and stato_m_att != filtro_stato_m:
                 continue
 

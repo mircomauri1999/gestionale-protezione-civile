@@ -464,6 +464,98 @@ if scelta == "Anagrafica Volontari":
                                 st.rerun()
                             except Exception as e:
                                 st.error(f"Errore: {e}")
+        # --- IMPORTAZIONE MASSIVA DA CSV (Excel) ---
+        if puo_anagrafica:
+            with st.expander("📤 Importa Volontari da File CSV (Excel)", expanded=False):
+                st.write(f"Carica un file CSV (separatore `;` o `,`) per creare più volontari contemporaneamente nel gruppo **{mio_gruppo}**.")
+                
+                # Genera un file modello da scaricare
+                modello_csv = (
+                    "nome;cognome;username;password;ruolo;codice_fiscale;data_nascita;luogo_nascita;indirizzo_residenza;telefono;categoria_patente;scadenza_patente;gruppo_sanguigno;allergie_intolleranze\n"
+                    "Mario;Rossi;mario.rossi;Volontario2026!;volontario;RSSMRA80A01F205X;1980-01-01;Milano;Via Roma 10, Vizzolo;3331234567;B;2030-05-15;0+;Nessuna\n"
+                ).encode("utf-8-sig")
+                
+                st.download_button(
+                    label="📥 Scarica Modello CSV di Esempio",
+                    data=modello_csv,
+                    file_name="modello_importazione_volontari.csv",
+                    mime="text/csv"
+                )
+
+                file_csv = st.file_uploader("Carica il file CSV compilato", type=["csv"], key="upload_csv_vol")
+                if file_csv is not None:
+                    try:
+                        # Legge il CSV riconoscendo automaticamente separatore ; oppure ,
+                        df_import = pd.read_csv(file_csv, sep=None, engine="python", dtype=str).fillna("")
+                        st.write("Anteprima righe rilevate:", df_import[["nome", "cognome", "username", "ruolo"]].head())
+
+                        if st.button("🚀 Avvia Importazione Massiva", type="primary"):
+                            creati = 0
+                            errori = []
+                            barra = st.progress(0)
+                            tot_righe = len(df_import)
+
+                            for idx, row in df_import.iterrows():
+                                nome_i = row.get("nome", "").strip()
+                                cognome_i = row.get("cognome", "").strip()
+                                user_i = row.get("username", "").strip().lower()
+                                pwd_i = row.get("password", "").strip()
+                                ruolo_i = row.get("ruolo", "volontario").strip().lower()
+
+                                if ruolo_i not in ruoli_assegnabili:
+                                    ruolo_i = "volontario"
+
+                                if not (nome_i and cognome_i and user_i and len(pwd_i) >= 6):
+                                    errori.append(f"Riga {idx+2}: dati obbligatori mancanti o password < 6 caratteri ({user_i})")
+                                    continue
+
+                                try:
+                                    email_fit = user_i if "@" in user_i else f"{user_i}@pc.local"
+                                    temp_c = create_client(st.secrets["SUPABASE_URL"], st.secrets["SUPABASE_KEY"])
+                                    res_a = temp_c.auth.sign_up({"email": email_fit, "password": pwd_i})
+
+                                    if res_a.user:
+                                        cf_i = row.get("codice_fiscale", "").strip().upper() or None
+                                        dn_i = row.get("data_nascita", "").strip() or None
+                                        sp_i = row.get("scadenza_patente", "").strip() or None
+
+                                        supabase.table("volontari").upsert({
+                                            "id": res_a.user.id,
+                                            "gruppo": mio_gruppo,
+                                            "username": user_i,
+                                            "email": email_fit,
+                                            "nome": nome_i,
+                                            "cognome": cognome_i,
+                                            "ruolo": ruolo_i,
+                                            "codice_fiscale": cf_i,
+                                            "data_nascita": dn_i,
+                                            "luogo_nascita": row.get("luogo_nascita", "").strip(),
+                                            "indirizzo_residenza": row.get("indirizzo_residenza", "").strip(),
+                                            "telefono": row.get("telefono", "").strip(),
+                                            "categoria_patente": row.get("categoria_patente", "").strip().upper(),
+                                            "scadenza_patente": sp_i,
+                                            "gruppo_sanguigno": row.get("gruppo_sanguigno", "").strip(),
+                                            "allergie_intolleranze": row.get("allergie_intolleranze", "").strip(),
+                                            "stato_operativo": "Attivo",
+                                            "data_ultima_attivita": str(date.today())
+                                        }).execute()
+                                        creati += 1
+                                    else:
+                                        errori.append(f"Riga {idx+2}: utente '{user_i}' già esistente.")
+                                except Exception as ex_row:
+                                    errori.append(f"Riga {idx+2} ({user_i}): {ex_row}")
+
+                                barra.progress((idx + 1) / tot_righe)
+
+                            st.success(f"Importazione completata: {creati} volontari creati nel gruppo {mio_gruppo}!")
+                            if errori:
+                                st.warning("Alcune righe non sono state importate:")
+                                for err in errori:
+                                    st.write(f"- {err}")
+                            if creati > 0:
+                                st.rerun()
+                    except Exception as e_csv:
+                        st.error(f"Errore lettura file CSV: {e_csv}")
 
         righe = []
         for v in volontari_data:

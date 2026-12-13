@@ -160,12 +160,12 @@ if scelta == "Anagrafica Volontari":
                                     "password": pwd_temp
                                 })
 
-                                # Ripristina subito la sessione dell'Admin
-                                if sessione_admin and sessione_admin.session:
-                                    supabase.auth.set_session(
-                                        sessione_admin.session.access_token,
-                                        sessione_admin.session.refresh_token
-                                    )
+                             # Ripristina subito la sessione dell'Admin
+                             if sessione_admin:
+                                 supabase.auth.set_session(
+                                     sessione_admin.access_token,
+                                     sessione_admin.refresh_token
+                                 )
 
                                 if res_auth.user:
                                     nuovo_vol_id = res_auth.user.id

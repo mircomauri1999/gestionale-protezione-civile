@@ -516,9 +516,6 @@ if scelta == "Anagrafica Volontari":
                         df_import = pd.read_csv(file_csv, sep=None, engine="python", dtype=str, encoding="latin-1").fillna("")
                     st.write("Anteprima righe rilevate:", df_import[["nome", "cognome", "username", "ruolo"]].head())
 
-
-                    st.write("Anteprima righe rilevate:", df_import[["nome", "cognome", "username", "ruolo"]].head())
-
                     if st.button("🚀 Avvia Importazione Massiva", type="primary"):
                         creati = 0
                         errori = []

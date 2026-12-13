@@ -212,8 +212,6 @@ with st.sidebar:
             del st.session_state.supabase_client
         st.rerun()
 
-mostra_mascotte_assistente(scelta, ruolo)
-
 # ==========================================
 # 1. ANAGRAFICA VOLONTARI
 # ==========================================

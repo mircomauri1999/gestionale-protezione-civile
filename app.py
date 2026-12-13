@@ -97,8 +97,25 @@ if st.session_state.user is None:
 # --- AREA RISERVATA ---
 profilo = st.session_state.profilo
 ruolo = profilo.get("ruolo", "volontario")
-is_admin = ruolo == "admin"
-is_caposquadra = ruolo in ["admin", "caposquadra"]
+
+# Gerarchia dei 6 livelli
+is_superadmin = (ruolo == "superadmin")
+is_admin = ruolo in ["superadmin", "admin"]
+puo_anagrafica = ruolo in ["superadmin", "admin", "segreteria"]
+puo_mezzi_edit = ruolo in ["superadmin", "admin", "coordinatore"]
+puo_missioni_prog = ruolo in ["superadmin", "admin", "coordinatore"]
+puo_calendario_edit = ruolo in ["superadmin", "admin", "segreteria", "coordinatore"]
+puo_report = ruolo in ["superadmin", "admin", "segreteria", "coordinatore"]
+is_caposquadra = ruolo in ["superadmin", "admin", "coordinatore", "caposquadra"]
+
+# Gestione Gruppo Attivo (il Superadmin può cambiare gruppo dal menu laterale)
+gruppo_utente = profilo.get("gruppo") or "Vizzolo"
+if is_superadmin:
+    tutti_vol_gruppi = supabase.table("volontari").select("gruppo").execute().data
+    gruppi_esistenti = sorted(list(set([g["gruppo"] for g in tutti_vol_gruppi if g.get("gruppo")] + ["Vizzolo", "Mulazzano", "Cerro"])))
+    mio_gruppo = st.sidebar.selectbox("🌐 Gruppo Operativo Attivo:", gruppi_esistenti, index=gruppi_esistenti.index(gruppo_utente) if gruppo_utente in gruppi_esistenti else 0)
+else:
+    mio_gruppo = gruppo_utente
 
 # Stile grafico personalizzato (Colori Protezione Civile + chiusura automatica menu su mobile)
 st.markdown(

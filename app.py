@@ -659,47 +659,279 @@ elif scelta == "Mezzi e Attrezzature":
     else:
         st.info("Nessun mezzo o attrezzatura registrato. Usa il pulsante qui sopra per iniziare.")
 
-elif scelta in ["Missioni", "Calendario Eventi"]:
-    is_solo_missioni = (scelta == "Missioni")
-    st.header("🚨 Gestione Missioni Operative" if is_solo_missioni else "📅 Calendario Eventi e Storico")
+# ==========================================
+# 3. MISSIONI E 4. CALENDARIO EVENTI
+# ==========================================
+elif scelta == "Missioni":
+    st.header("🚨 Gestione Missioni Operative")
+
+    volontari_all = supabase.table("volontari").select("*").order("cognome").execute().data
+    mezzi_all = supabase.table("mezzi_attrezzature").select("*").order("pos_gruppo").execute().data
+
+    mappa_vol = {v["id"]: f"{v['cognome']} {v['nome']}" for v in volontari_all}
+    opz_vol_nomi = {f"{v['cognome']} {v['nome']}": v["id"] for v in volontari_all}
+
+    # --- POPUP / DIALOG DI CONFERMA PRESENZE ALLA CHIUSURA MISSIONE PROGRAMMATA ---
+    @st.dialog("Verifica Presenze Effettive - Chiusura Missione")
+    def dialog_chiudi_missione(missione_obj):
+        st.write(f"**Missione Programmata N° {missione_obj.get('numero_missione')} — {missione_obj['titolo']}**")
+        st.info("Deseleziona eventuali volontari che erano previsti ma non hanno partecipato. Solo ai presenti confermati verrà aggiornata la data di ultima attività.")
+        
+        ids_previsti = missione_obj.get("volontari_ids") or []
+        confermati_ids = []
+        
+        if not ids_previsti:
+            st.warning("Nessun volontario era stato associato a questa missione.")
+        else:
+            for vid in ids_previsti:
+                nome_v = mappa_vol.get(vid, "Volontario")
+                if st.checkbox(f"✅ {nome_v}", value=True, key=f"chk_close_{missione_obj['id']}_{vid}"):
+                    confermati_ids.append(vid)
+
+        note_chiusura = st.text_area("Note finali / Report di chiusura:", value=missione_obj.get("note_report") or "")
+
+        if st.button("Conferma Presenze e Chiudi Missione", type="primary", use_container_width=True):
+            data_rif = (missione_obj.get("data_fine") or missione_obj["data_inizio"])[:10]
+            
+            # Aggiorna la missione come Chiusa con i soli presenti effettivi
+            supabase.table("missioni_eventi").update({
+                "stato_missione": "Chiuso",
+                "volontari_ids": confermati_ids,
+                "note_report": note_chiusura
+            }).eq("id", missione_obj["id"]).execute()
+
+            # Azzera il contatore di inattività ai volontari effettivamente presenti
+            for vid in confermati_ids:
+                supabase.table("volontari").update({
+                    "data_ultima_attivita": data_rif
+                }).eq("id", vid).execute()
+
+            st.success("Missione chiusa e presenze registrate!")
+            st.rerun()
+
+    # --- CREAZIONE MISSIONI (CAPOSQUADRA E ADMIN) ---
+    if is_caposquadra:
+        tab_ist, tab_prog = st.tabs(["⚡ Nuova Missione Istantanea (Emergenza)", "📋 Nuova Missione Programmata (Solo Admin)"])
+
+        # TAB 1: MISSIONE ISTANTANEA (Caposquadra e Admin)
+        with tab_ist:
+            with st.form("form_missione_istantanea", clear_on_submit=True):
+                st.subheader("Registra Emergenza / Missione Istantanea")
+                c1, c2 = st.columns(2)
+                nome_ev = c1.text_input("Nome Evento / Emergenza *")
+                luogo_ev = c2.text_input("Luogo / Comune *")
+
+                c3, c4, c5, c6 = st.columns(4)
+                d_ini = c3.date_input("Data Inizio", value=date.today())
+                o_ini = c4.time_input("Ora Inizio", value=datetime.now().time())
+                d_fin = c5.date_input("Data Fine", value=date.today())
+                o_fin = c6.time_input("Ora Fine", value=datetime.now().time())
+
+                tipo_att = st.text_input("Tipo di Attività Svolta * (es. Taglio alberi, Prosciugamento, Ricerca dispersi)")
+                vol_presenti_nomi = st.multiselect("Volontari Presenti *", list(opz_vol_nomi.keys()))
+                note_ist = st.text_area("Note Operative")
+
+                if st.form_submit_button("Salva Missione Istantanea", type="primary"):
+                    if nome_ev and luogo_ev and tipo_att and vol_presenti_nomi:
+                        ids_sel = [opz_vol_nomi[n] for n in vol_presenti_nomi]
+                        supabase.table("missioni_eventi").insert({
+                            "titolo": nome_ev.strip(),
+                            "tipo": "Emergenza",
+                            "categoria_missione": "Istantanea",
+                            "luogo": luogo_ev.strip(),
+                            "data_inizio": str(d_ini),
+                            "data_fine": str(d_fin),
+                            "ora_inizio": str(o_ini)[:5],
+                            "ora_fine": str(o_fin)[:5],
+                            "tipo_attivita": tipo_att.strip(),
+                            "caposquadra_id": st.session_state.user.id,
+                            "volontari_ids": ids_sel,
+                            "note_report": note_ist,
+                            "stato_missione": "Chiuso"
+                        }).execute()
+
+                        # Azzera inattività ai volontari presenti
+                        for vid in ids_sel:
+                            supabase.table("volontari").update({"data_ultima_attivita": str(d_fin)}).eq("id", vid).execute()
+
+                        st.success("Missione istantanea registrata e presenze aggiornate!")
+                        st.rerun()
+                    else:
+                        st.warning("Compila Nome Evento, Luogo, Tipo Attività e seleziona almeno un volontario.")
+
+        # TAB 2: MISSIONE PROGRAMMATA (Solo Admin)
+        with tab_prog:
+            if not is_admin:
+                st.info("🔒 Solo gli Amministratori possono creare Missioni Programmate.")
+            else:
+                # Calcola il prossimo numero progressivo automatico
+                res_num = supabase.rpc("prossimo_numero_missione").execute()
+                num_prossimo = res_num.data if res_num.data else 1
+
+                st.subheader(f"Pianifica Missione Programmata — N° {num_prossimo}")
+                
+                # Selezioni fuori dal form per aggiornare dinamicamente autisti e mezzi del POS
+                p_c1, p_c2 = st.columns(2)
+                p_nome = p_c1.text_input("Nome Evento / Servizio *", key="prog_nome")
+                p_luogo = p_c2.text_input("Luogo / Comune *", key="prog_luogo")
+
+                p_c3, p_c4, p_c5, p_c6 = st.columns(4)
+                p_d_ini = p_c3.date_input("Data Inizio", value=date.today(), key="prog_di")
+                p_o_ini = p_c4.time_input("Ora Inizio", key="prog_oi")
+                p_d_fin = p_c5.date_input("Data Fine", value=date.today(), key="prog_df")
+                p_o_fin = p_c6.time_input("Ora Fine", key="prog_of")
+
+                p_att = st.text_input("Tipo di Attività Prevista *", key="prog_att")
+
+                # Scelta Caposquadra e Volontari
+                capi_squadra = [v for v in volontari_all if v.get("ruolo") in ["caposquadra", "admin"]]
+                opz_capi = {f"{v['cognome']} {v['nome']} ({v['ruolo'].upper()})": v["id"] for v in capi_squadra}
+                
+                pc_sq1, pc_sq2 = st.columns([1, 2])
+                p_capo_nome = pc_sq1.selectbox("Caposquadra Responsabile *", list(opz_capi.keys()) if opz_capi else ["Nessuno"])
+                p_vol_nomi = pc_sq2.multiselect("Volontari Convocati *", list(opz_vol_nomi.keys()), key="prog_vols")
+
+                # Selezione POS e Autisti per i mezzi del POS scelto
+                lista_pos_disp = sorted(list(set([m.get("pos_gruppo") for m in mezzi_all if m.get("pos_gruppo")])))
+                p_pos_scelti = st.multiselect("POS / Gruppi Attrezzature coinvolt*", lista_pos_disp, key="prog_pos")
+
+                autisti_assegnati = {}
+                if p_pos_scelti:
+                    veicoli_del_pos = [m for m in mezzi_all if m.get("pos_gruppo") in p_pos_scelti and m.get("tipo") == "Mezzo"]
+                    if veicoli_del_pos:
+                        st.markdown("**Assegnazione Autisti per i Veicoli dei POS selezionati:**")
+                        opz_autisti = ["Nessun autista assegnato"] + (p_vol_nomi if p_vol_nomi else list(opz_vol_nomi.keys()))
+                        for v_pos in veicoli_del_pos:
+                            etichetta_v = f"{v_pos.get('targa') or v_pos.get('matricola') or 'N/D'} - {v_pos.get('marca') or ''} {v_pos.get('modello') or v_pos['nome']} ({v_pos.get('pos_gruppo')})"
+                            autista_scelto = st.selectbox(f"Autista per {etichetta_v}:", opz_autisti, key=f"aut_{v_pos['id']}")
+                            if autista_scelto != "Nessun autista assegnato":
+                                autisti_assegnati[etichetta_v] = autista_scelto
+
+                p_stato = st.radio("Stato Iniziale Missione:", ["Da fare", "Chiuso"], horizontal=True, key="prog_stato")
+                p_note = st.text_area("Note / Disposizioni Operative", key="prog_note")
+
+                if st.button("Salva Missione Programmata", type="primary"):
+                    if p_nome and p_luogo and p_att and p_vol_nomi:
+                        ids_convocati = [opz_vol_nomi[n] for n in p_vol_nomi]
+                        capo_id = opz_capi.get(p_capo_nome)
+                        
+                        supabase.table("missioni_eventi").insert({
+                            "titolo": p_nome.strip(),
+                            "tipo": "Missione Programmata",
+                            "categoria_missione": "Programmata",
+                            "numero_missione": num_prossimo,
+                            "luogo": p_luogo.strip(),
+                            "data_inizio": str(p_d_ini),
+                            "data_fine": str(p_d_fin),
+                            "ora_inizio": str(p_o_ini)[:5],
+                            "ora_fine": str(p_o_fin)[:5],
+                            "tipo_attivita": p_att.strip(),
+                            "caposquadra_id": capo_id,
+                            "volontari_ids": ids_convocati,
+                            "pos_selezionati": p_pos_scelti,
+                            "autisti_mezzi": autisti_assegnati,
+                            "stato_missione": p_stato,
+                            "note_report": p_note
+                        }).execute()
+
+                        if p_stato == "Chiuso":
+                            for vid in ids_convocati:
+                                supabase.table("volontari").update({"data_ultima_attivita": str(p_d_fin)}).eq("id", vid).execute()
+
+                        st.success(f"Missione Programmata N° {num_prossimo} salvata!")
+                        st.rerun()
+                    else:
+                        st.warning("Compila Nome Evento, Luogo, Tipo Attività e seleziona i volontari.")
+
+    st.divider()
+    st.subheader("📋 Registro Missioni")
+
+    filtro_stato_m = st.radio("Mostra:", ["Tutte", "Da fare", "Chiuso"], horizontal=True)
+    missioni_reg = supabase.table("missioni_eventi").select("*").in_("categoria_missione", ["Istantanea", "Programmata"]).order("data_inizio", desc=True).execute().data
+
+    if missioni_reg:
+        for m_ev in missioni_reg:
+            stato_m_att = m_ev.get("stato_missione") or "Chiuso"
+            if filtro_stato_m != "Tutte" and stato_m_att != filtro_stato_m:
+                continue
+
+            cat = m_ev.get("categoria_missione") or "Istantanea"
+            num_txt = f"N° {m_ev['numero_missione']} — " if cat == "Programmata" and m_ev.get("numero_missione") else ""
+            badge_stato = "🟡 DA FARE" if stato_m_att == "Da fare" else "🟢 CHIUSO"
+
+            with st.container(border=True):
+                col_m1, col_m2 = st.columns([4, 1.3])
+                with col_m1:
+                    st.markdown(f"### [{cat.upper()}] {num_txt}{m_ev['titolo']} — {badge_stato}")
+                    orari_str = f" ({m_ev.get('ora_inizio') or '--:--'} - {m_ev.get('ora_fine') or '--:--'})"
+                    st.write(f"📍 **Luogo:** {m_ev.get('luogo') or '-'} | 🗓️ **Dal:** {m_ev['data_inizio'][:10]} **al:** {(m_ev.get('data_fine') or m_ev['data_inizio'])[:10]}{orari_str}")
+                    st.write(f"🛠️ **Attività:** {m_ev.get('tipo_attivita') or '-'}")
+
+                    if cat == "Programmata":
+                        capo_nome = mappa_vol.get(m_ev.get("caposquadra_id"), "Non assegnato")
+                        pos_str = ", ".join(m_ev.get("pos_selezionati") or []) or "Nessuno"
+                        st.write(f"👮 **Caposquadra:** {capo_nome} | 🚒 **POS:** {pos_str}")
+
+                        autisti_dict = m_ev.get("autisti_mezzi") or {}
+                        if autisti_dict:
+                            autisti_str = " | ".join([f"{mezzo}: **{autista}**" for mezzo, autista in autisti_dict.items()])
+                            st.write(f"🔑 **Autisti:** {autisti_str}")
+
+                    nomi_partecipanti = [mappa_vol.get(vid, "Volontario") for vid in (m_ev.get("volontari_ids") or [])]
+                    st.write(f"👥 **Volontari ({len(nomi_partecipanti)}):** {', '.join(nomi_partecipanti) if nomi_partecipanti else 'Nessuno'}")
+
+                    if m_ev.get("note_report"):
+                        st.caption(f"📝 Note: {m_ev['note_report']}")
+
+                with col_m2:
+                    if is_admin and cat == "Programmata" and stato_m_att == "Da fare":
+                        if st.button("✅ Chiudi e Verifica Presenze", key=f"close_btn_{m_ev['id']}", type="primary"):
+                            dialog_chiudi_missione(m_ev)
+
+                    if is_admin:
+                        if st.button("🗑️ Elimina", key=f"del_m_{m_ev['id']}"):
+                            supabase.table("missioni_eventi").delete().eq("id", m_ev["id"]).execute()
+                            st.rerun()
+    else:
+        st.info("Nessuna missione registrata al momento.")
+
+elif scelta == "Calendario Eventi":
+    st.header("📅 Calendario Eventi, Esercitazioni e Storico")
 
     if is_caposquadra:
-        with st.expander("➕ Registra Nuova Missione / Evento"):
-            with st.form("nuovo_evento", clear_on_submit=True):
+        with st.expander("➕ Registra Nuovo Evento / Esercitazione / Riunione"):
+            with st.form("nuovo_evento_cal", clear_on_submit=True):
                 c1, c2 = st.columns([2, 1])
                 titolo = c1.text_input("Titolo / Oggetto *")
-                tipi_disp = ["Emergenza"] if is_solo_missioni else ["Emergenza", "Esercitazione", "Manutenzione", "Riunione", "Altro"]
-                tipo_ev = c2.selectbox("Tipologia", tipi_disp)
+                tipo_ev = c2.selectbox("Tipologia", ["Esercitazione", "Manutenzione", "Riunione", "Altro"])
 
                 c3, c4, c5 = st.columns(3)
                 d_inizio = c3.date_input("Data Inizio", value=date.today())
                 d_fine = c4.date_input("Data Fine", value=date.today())
-                luogo = c5.text_input("Luogo / Comune")
+                luogo = c5.text_input("Luogo / Sede")
 
-                note = st.text_area("Note operative / Report intervento")
-                if st.form_submit_button("Salva nel Registro", type="primary"):
+                note = st.text_area("Note / Programma")
+                if st.form_submit_button("Salva nel Calendario", type="primary"):
                     if titolo:
                         supabase.table("missioni_eventi").insert({
-                            "titolo": titolo,
+                            "titolo": titolo.strip(),
                             "tipo": tipo_ev,
+                            "categoria_missione": "Evento",
                             "data_inizio": str(d_inizio),
                             "data_fine": str(d_fine),
-                            "luogo": luogo,
+                            "luogo": luogo.strip(),
                             "note_report": note
                         }).execute()
-                        st.success("Registrazione salvata!")
+                        st.success("Evento salvato!")
                         st.rerun()
 
-    query = supabase.table("missioni_eventi").select("*").order("data_inizio", desc=True)
-    if is_solo_missioni:
-        query = query.eq("tipo", "Emergenza")
-    eventi = query.execute().data
-
-    if eventi:
-        for ev in eventi:
+    eventi_cal = supabase.table("missioni_eventi").select("*").order("data_inizio", desc=True).execute().data
+    if eventi_cal:
+        for ev in eventi_cal:
             with st.container(border=True):
                 col_e1, col_e2 = st.columns([4, 1])
-                col_e1.markdown(f"### [{ev['tipo']}] {ev['titolo']}")
+                num_p = f"N° {ev['numero_missione']} — " if ev.get("numero_missione") else ""
+                col_e1.markdown(f"### [{ev['tipo']}] {num_p}{ev['titolo']}")
                 col_e1.write(f"📍 **Luogo:** {ev.get('luogo') or 'Non specificato'} | 🗓️ **Dal:** {ev['data_inizio'][:10]} **al:** {(ev.get('data_fine') or ev['data_inizio'])[:10]}")
                 if ev.get("note_report"):
                     col_e1.write(f"📝 *Note:* {ev['note_report']}")
@@ -708,7 +940,7 @@ elif scelta in ["Missioni", "Calendario Eventi"]:
                         supabase.table("missioni_eventi").delete().eq("id", ev["id"]).execute()
                         st.rerun()
     else:
-        st.info("Nessuna attività registrata al momento.")
+        st.info("Nessun evento nel calendario.")
 
 elif scelta == "Grafici e Report":
     st.header("📊 Riepilogo Operativo e Statistiche")

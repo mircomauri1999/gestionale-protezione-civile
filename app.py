@@ -424,6 +424,25 @@ if scelta == "Anagrafica Volontari":
                                 st.error(f"Errore eliminazione: {e}")
 
         righe = []
+                    # Riquadro Reset Password (Solo Admin)
+                    st.divider()
+                    st.markdown("🔑 **Reimposta Password Dimenticata**")
+                    with st.form("form_reset_pwd_admin", clear_on_submit=True):
+                        rp1, rp2 = st.columns([2, 1])
+                        nuova_pwd_vol = rp1.text_input(f"Nuova password per {v_mod['nome']} (min. 6 car.)", type="password")
+                        if rp2.form_submit_button("Aggiorna Password", use_container_width=True):
+                            if len(nuova_pwd_vol) < 6:
+                                st.warning("Minimo 6 caratteri.")
+                            else:
+                                try:
+                                    supabase.rpc("admin_reimposta_password", {
+                                        "p_volontario_id": v_mod["id"],
+                                        "p_nuova_password": nuova_pwd_vol
+                                    }).execute()
+                                    st.success(f"Password aggiornata per {v_mod['nome']} {v_mod['cognome']}!")
+                                except Exception as e:
+                                    st.error(f"Errore: {e}")
+
         for v in volontari_data:
             puo_vedere_sensibili = is_caposquadra or (v["id"] == st.session_state.user.id)
 

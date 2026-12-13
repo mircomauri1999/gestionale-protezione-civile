@@ -1248,10 +1248,45 @@ elif scelta == "Calendario Eventi":
         "Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno",
         "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"
     ]
-    sel_c1, sel_c2 = st.columns([2, 1])
-    mese_cal_nome = sel_c1.selectbox("Mese:", mesi_italiano, index=date.today().month - 1)
-    mese_cal_num = mesi_italiano.index(mese_cal_nome) + 1
-    anno_cal_num = sel_c2.number_input("Anno:", min_value=2024, max_value=2035, value=date.today().year, step=1)
+
+    # Inizializza mese e anno nella sessione se non presenti
+    if "cal_mese" not in st.session_state:
+        st.session_state.cal_mese = date.today().month
+    if "cal_anno" not in st.session_state:
+        st.session_state.cal_anno = date.today().year
+
+    # Barra di navigazione con frecce Avanti / Indietro e pulsante Oggi
+    nav1, nav2, nav3, nav4 = st.columns([1, 2.5, 1, 1])
+    if nav1.button("◀ Prec.", use_container_width=True):
+        if st.session_state.cal_mese == 1:
+            st.session_state.cal_mese = 12
+            st.session_state.cal_anno -= 1
+        else:
+            st.session_state.cal_mese -= 1
+        st.rerun()
+
+    mese_cal_num = st.session_state.cal_mese
+    anno_cal_num = st.session_state.cal_anno
+    mese_cal_nome = mesi_italiano[mese_cal_num - 1]
+
+    nav2.markdown(
+        f"<div style='text-align:center; font-size:1.25rem; font-weight:bold; color:#1e3a8a; padding-top:4px;'>🗓️ {mese_cal_nome} {anno_cal_num}</div>",
+        unsafe_allow_html=True
+    )
+
+    if nav3.button("Succ. ▶", use_container_width=True):
+        if st.session_state.cal_mese == 12:
+            st.session_state.cal_mese = 1
+            st.session_state.cal_anno += 1
+        else:
+            st.session_state.cal_mese += 1
+        st.rerun()
+
+    if nav4.button("Oggi", use_container_width=True):
+        st.session_state.cal_mese = date.today().month
+        st.session_state.cal_anno = date.today().year
+        st.rerun()
+
 
     st.subheader(f"🗓️ {mese_cal_nome} {anno_cal_num}")
     st.caption("Legenda: 🔴 Emergenza | 🟡 Missione Programmata | 🔵 Evento / Esercitazione / Riunione")

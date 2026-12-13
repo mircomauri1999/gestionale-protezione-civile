@@ -6,18 +6,17 @@ def mostra_mascotte_assistente(sezione, ruolo_utente, nome_utente="Volontario", 
     is_natale = (oggi.month == 12 and oggi.day >= 8) or (oggi.month == 1 and oggi.day <= 6)
     natale_js = "true" if is_natale else "false"
 
-    # Domande e risposte contestuali per ogni singola sezione dell'app
     faq_per_sezione = {
         "Anagrafica Volontari": {
-            "intro": f"Ciao {nome_utente}! Sei nell'Anagrafica di {gruppo_attivo}. Hai bisogno di aiuto?",
+            "intro": f"Bau {nome_utente}! Sono Proteo, l'unità cinofila di {gruppo_attivo}. Ti serve una zampa nell'Anagrafica?",
             "domande": [
                 ("👤 Come aggiungo un volontario?", "Admin e Segreteria possono usare '➕ Registra Nuovo Volontario' oppure caricare un file Excel/CSV dal pannello '📤 Importa Volontari da File CSV'."),
-                ("🔑 Ho dimenticato la password?", "Ogni utente può cambiarla dal menu laterale ('🔑 Cambia Password'). Gli Admin possono reimpostarla da '✏️ Modifica o Gestisci Volontario'."),
+                ("🔑 Password dimenticata?", "Ogni utente può cambiarla dal menu laterale ('🔑 Cambia Password'). Gli Admin possono reimpostarla da '✏️ Modifica o Gestisci Volontario'."),
                 ("📄 Dove vedo Patenti e Corsi?", "Seleziona il nome del volontario nel menu a tendina sotto la tabella principale per visualizzare foto documenti e attestati.")
             ]
         },
         "Mezzi e Attrezzature": {
-            "intro": f"Sezione Mezzi di {gruppo_attivo}! Ricorda di controllare le scadenze in alto.",
+            "intro": f"Bau! Qui controlliamo i mezzi di {gruppo_attivo}. Occhio alle scadenze in alto!",
             "domande": [
                 ("🛣️ Come aggiorno i chilometri?", "Scorri in fondo alla pagina sotto le schede dei veicoli, usa '🛣️ Aggiorna Chilometri Mezzo' e clicca su Salva."),
                 ("⚠️ Come segnalo un guasto?", "In basso a destra trovi '⚠️ Segnala un Guasto o Anomalia'. Capisquadra e Coordinatori possono poi chiuderlo con 'Segna Risolto ✅'."),
@@ -25,7 +24,7 @@ def mostra_mascotte_assistente(sezione, ruolo_utente, nome_utente="Volontario", 
             ]
         },
         "Anagrafica Locali": {
-            "intro": f"Sedi e Magazzini di {gruppo_attivo}. Qui tieni sotto controllo inventario e pulizie!",
+            "intro": f"Sedi e Magazzini di {gruppo_attivo}. Controlliamo inventario e pulizie!",
             "domande": [
                 ("🧹 Come segno che ho pulito?", "Tocca il pulsante '🧹 Segna Pulito Oggi' direttamente sulla scheda del magazzino: aggiorna subito la data!"),
                 ("🗺️ Come raggiungo un magazzino?", "Clicca su '🗺️ Avvia Navigatore (Google Maps)' sotto l'indirizzo del locale per aprire il percorso sul telefono."),
@@ -58,7 +57,7 @@ def mostra_mascotte_assistente(sezione, ruolo_utente, nome_utente="Volontario", 
     }
 
     dati_sez = faq_per_sezione.get(sezione, {
-        "intro": f"Ciao {nome_utente}! Cliccami se hai bisogno di aiuto.",
+        "intro": f"Bau {nome_utente}! Cliccami se ti serve aiuto.",
         "domande": [("📖 Come mi muovo nell'app?", "Tocca '📖 MENU' in alto a sinistra per cambiare sezione.")]
     })
 
@@ -70,7 +69,7 @@ def mostra_mascotte_assistente(sezione, ruolo_utente, nome_utente="Volontario", 
     for q_txt, a_txt in dati_sez["domande"]:
         q_clean = q_txt.replace('"', '&quot;')
         a_clean = a_txt.replace('"', '&quot;')
-        bottoni_html += f'<button class="pc-q" data-a="{a_clean}" style="text-align:left; background:#eff6ff; border:1px solid #bfdbfe; padding:6px 8px; border-radius:6px; cursor:pointer; font-size:0.78rem; color:#1e3a8a; transition:0.2s;">{q_clean}</button>'
+        bottoni_html += f'<button class="pc-q" data-a="{a_clean}" style="text-align:left; background:#eff6ff; border:1px solid #bfdbfe; padding:6px 8px; border-radius:6px; cursor:pointer; font-size:0.78rem; color:#1e3a8a;">{q_clean}</button>'
 
     codice_html = f"""
     <script>
@@ -91,27 +90,27 @@ def mostra_mascotte_assistente(sezione, ruolo_utente, nome_utente="Volontario", 
 
       bubble.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-          <strong style="color:#1e3a8a;">🛡️ Assistente PC { "🎅" if is_natale else "" }</strong>
+          <strong style="color:#1e3a8a;">🐕 Proteo — Unità Cinofila PC {"🎅" if is_natale else ""}</strong>
           <button id="pc-close-btn" style="background:none; border:none; font-weight:bold; cursor:pointer; color:#64748b; font-size:1rem;">✕</button>
         </div>
         <div id="pc-msg-box" style="margin-bottom:10px; color:#334155; background:#f8fafc; padding:8px; border-radius:8px; border:1px solid #e2e8f0;">${{msgPagina}}</div>
-        <div style="font-size:0.72rem; font-weight:bold; color:#64748b; margin-bottom:5px;">Domande rapide per questa pagina:</div>
+        <div style="font-size:0.72rem; font-weight:bold; color:#64748b; margin-bottom:5px;">Chiedi a Proteo:</div>
         <div style="display:flex; flex-direction:column; gap:5px;">
           {bottoni_html}
         </div>
       `;
 
       const avatarContainer = doc.createElement('div');
-      avatarContainer.style.cssText = 'position:relative; width:82px; height:82px; pointer-events:auto; cursor:pointer; touch-action:none;';
+      avatarContainer.style.cssText = 'position:relative; width:86px; height:86px; pointer-events:auto; cursor:pointer; touch-action:none;';
 
       const badge = doc.createElement('div');
       badge.innerText = '?';
       badge.style.cssText = 'position:absolute; top:2px; right:2px; background:#facc15; color:#1e3a8a; font-weight:bold; font-size:0.75rem; width:20px; height:20px; border-radius:50%; display:flex; align-items:center; justify-content:center; border:2px solid #1e3a8a; box-shadow:0 2px 4px rgba(0,0,0,0.2);';
 
       const canvas = doc.createElement('canvas');
-      canvas.width = 164;
-      canvas.height = 164;
-      canvas.style.cssText = 'width:82px; height:82px; filter:drop-shadow(0 6px 10px rgba(15,23,42,0.35));';
+      canvas.width = 172;
+      canvas.height = 172;
+      canvas.style.cssText = 'width:86px; height:86px; filter:drop-shadow(0 6px 10px rgba(15,23,42,0.35));';
 
       avatarContainer.appendChild(canvas);
       avatarContainer.appendChild(badge);
@@ -159,61 +158,62 @@ def mostra_mascotte_assistente(sezione, ruolo_utente, nome_utente="Volontario", 
         if (!doc.getElementById('pc-mascotte-3d-wrapper')) return;
         const t = (now - start) / 1000;
         spinExtra *= 0.92;
-        const ang = Math.sin(t * 1.2) * 0.55 + spinExtra;
-        const fy = Math.sin(t * 3) * 6;
-        const saluto = Math.sin(t * 6) * 11;
-        const dond = Math.sin(t * 3) * 3;
+        const ang = Math.sin(t * 1.1) * 0.55 + spinExtra;
+        const fy = Math.sin(t * 3.5) * 4;
+        const scodinzolo = Math.sin(t * 12) * 9;
+        const orecchie = Math.sin(t * 4) * 2.5;
+        const dond = Math.sin(t * 2.5) * 2.5;
+        // Cane da Soccorso 3D (Labrador miele con pettorina gialla e blu PC)
+        const peloMiele = '#d97706';
+        const peloChiaro = '#fbbf24';
+        const orecchioCol = '#92400e';
+        const pettorinaGialla = '#facc15';
+        const bandaBlu = '#1e3a8a';
+
         const parti = [
-          {{ x: -10, y: 42, z: 0, r: 7.5, col: '#1e3a8a' }},
-          {{ x: 10, y: 42, z: 0, r: 7.5, col: '#1e3a8a' }},
-          {{ x: -10, y: 55, z: 0, r: 7, col: '#1e3a8a' }},
-          {{ x: 10, y: 55, z: 0, r: 7, col: '#1e3a8a' }},
-          {{ x: -11, y: 65, z: 5, r: 8, col: '#0f172a' }},
-          {{ x: 11, y: 65, z: 5, r: 8, col: '#0f172a' }},
-          {{ x: 0, y: 28, z: 0, r: 17, col: '#1e3a8a' }},
-          {{ x: 0, y: 24, z: 0, r: 17.5, col: '#0f172a' }},
-          {{ x: 0, y: 14, z: 0, r: 19, col: '#facc15' }},
-          {{ x: -7, y: 4, z: 0, r: 15, col: '#facc15' }},
-          {{ x: 7, y: 4, z: 0, r: 15, col: '#facc15' }},
-          {{ x: -9, y: 9, z: 14, r: 5.5, col: '#1e3a8a' }},
-          {{ x: 9, y: 9, z: 14, r: 5.5, col: '#1e3a8a' }},
-          {{ x: -9, y: 9, z: -14, r: 5.5, col: '#1e3a8a' }},
-          {{ x: 9, y: 9, z: -14, r: 5.5, col: '#1e3a8a' }},
-          {{ x: -21, y: 2, z: 0, r: 7.5, col: '#facc15' }},
-          {{ x: -24, y: 14, z: 2, r: 6.5, col: '#facc15' }},
-          {{ x: -25, y: 25, z: 6, r: 5.5, col: '#fed7aa' }},
-          {{ x: -26, y: 18, z: 11, r: 4.5, col: '#0f172a' }},
-          {{ x: 21, y: 1, z: 2, r: 7.5, col: '#facc15' }},
-          {{ x: 28, y: -9 + saluto * 0.4, z: 6, r: 6.5, col: '#facc15' }},
-          {{ x: 33, y: -21 + saluto, z: 10, r: 6, col: '#fed7aa' }},
-          {{ x: 0, y: -8, z: 0, r: 7.5, col: '#fed7aa' }},
-          {{ x: dond, y: -23, z: 0, r: 17.5, col: '#fed7aa' }},
-          {{ x: dond, y: -22, z: 17.5, r: 2.8, col: '#fdba74' }},
-          {{ x: -17 + dond, y: -23, z: 0, r: 3.5, col: '#fed7aa' }},
-          {{ x: 17 + dond, y: -23, z: 0, r: 3.5, col: '#fed7aa' }},
-          {{ x: -6 + dond, y: -25, z: 15.5, r: 2.4, col: '#0f172a' }},
-          {{ x: 6 + dond, y: -25, z: 15.5, r: 2.4, col: '#0f172a' }},
-          {{ x: -3 + dond, y: -16, z: 16.5, r: 1.8, col: '#dc2626' }},
-          {{ x: 0 + dond, y: -15.5, z: 17, r: 1.8, col: '#dc2626' }},
-          {{ x: 3 + dond, y: -16, z: 16.5, r: 1.8, col: '#dc2626' }}
+          {{ x: -12, y: 46, z: -12, r: 7.5, col: peloMiele }},
+          {{ x: 12, y: 46, z: -12, r: 7.5, col: peloMiele }},
+          {{ x: -11, y: 48, z: 12, r: 7.5, col: peloMiele }},
+          {{ x: 11, y: 48, z: 12, r: 7.5, col: peloMiele }},
+          {{ x: -11, y: 54, z: 15, r: 6.5, col: peloChiaro }},
+          {{ x: 11, y: 54, z: 15, r: 6.5, col: peloChiaro }},
+          {{ x: scodinzolo * 0.5, y: 24, z: -22, r: 6, col: peloMiele }},
+          {{ x: scodinzolo, y: 14, z: -28, r: 5.5, col: peloChiaro }},
+          {{ x: scodinzolo * 1.3, y: 5, z: -32, r: 4.5, col: peloChiaro }},
+          {{ x: 0, y: 26, z: -6, r: 21, col: pettorinaGialla }},
+          {{ x: 0, y: 22, z: 6, r: 22, col: pettorinaGialla }},
+          {{ x: -17, y: 22, z: 2, r: 8.5, col: bandaBlu }},
+          {{ x: 17, y: 22, z: 2, r: 8.5, col: bandaBlu }},
+          {{ x: 0, y: 4, z: 8, r: 16, col: bandaBlu }},
+          {{ x: 0, y: 10, z: 22, r: 4.5, col: pettorinaGialla }},
+          {{ x: dond, y: -12, z: 8, r: 21, col: peloChiaro }},
+          {{ x: dond, y: -7, z: 24, r: 11.5, col: '#fef3c7' }},
+          {{ x: dond, y: -11, z: 34, r: 4.5, col: '#0f172a' }},
+          {{ x: 2 + dond, y: 1, z: 29, r: 3.5, col: '#f43f5e' }},
+          {{ x: -20 + dond, y: -10 + orecchie, z: 6, r: 8.5, col: orecchioCol }},
+          {{ x: -21 + dond, y: -1 + orecchie, z: 7, r: 7.5, col: orecchioCol }},
+          {{ x: 20 + dond, y: -10 - orecchie, z: 6, r: 8.5, col: orecchioCol }},
+          {{ x: 21 + dond, y: -1 - orecchie, z: 7, r: 7.5, col: orecchioCol }},
+          {{ x: -8 + dond, y: -17, z: 25, r: 3.3, col: '#0f172a' }},
+          {{ x: 8 + dond, y: -17, z: 25, r: 3.3, col: '#0f172a' }}
         ];
 
         if (isNatale) {{
-          parti.push({{ x: dond, y: -37, z: 0, r: 16.5, col: '#ffffff' }});
-          parti.push({{ x: 3 + dond, y: -49, z: -2, r: 11.5, col: '#dc2626' }});
-          parti.push({{ x: 11 + dond, y: -59 + saluto * 0.2, z: -6, r: 5.5, col: '#ffffff' }});
+          parti.push({{ x: dond, y: -29, z: 8, r: 18, col: '#ffffff' }});
+          parti.push({{ x: 3 + dond, y: -42, z: 5, r: 12.5, col: '#dc2626' }});
+          parti.push({{ x: 11 + dond, y: -52 + orecchie, z: 1, r: 6, col: '#ffffff' }});
         }} else {{
-          parti.push({{ x: dond, y: -35, z: 0, r: 17.5, col: '#1e3a8a' }});
-          parti.push({{ x: dond, y: -31, z: 7, r: 16, col: '#facc15' }});
+          parti.push({{ x: dond, y: -27, z: 8, r: 19, col: bandaBlu }});
+          parti.push({{ x: dond, y: -23, z: 14, r: 17, col: pettorinaGialla }});
         }}
 
-        ctx.clearRect(0, 0, 164, 164);
+        ctx.clearRect(0, 0, 172, 172);
         const cos = Math.cos(ang), sin = Math.sin(ang);
         const proiettate = parti.map(p => {{
           const rx = p.x * cos - p.z * sin;
           const rz = p.x * sin + p.z * cos;
           const sc = 230 / (230 - rz);
-          return {{ sx: 82 + rx * sc, sy: 82 + (p.y + fy) * sc, sr: p.r * sc, z: rz, col: p.col }};
+          return {{ sx: 86 + rx * sc, sy: 92 + (p.y + fy) * sc, sr: p.r * sc, z: rz, col: p.col }};
         }}).sort((a, b) => a.z - b.z);
 
         for (const s of proiettate) {{
@@ -229,3 +229,4 @@ def mostra_mascotte_assistente(sezione, ruolo_utente, nome_utente="Volontario", 
     </script>
     """
     st.components.v1.html(codice_html, height=0)
+

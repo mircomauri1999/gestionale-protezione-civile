@@ -63,7 +63,7 @@ def mostra_mascotte_assistente(sezione, ruolo_utente):
 
     consigli = {
         "Anagrafica Volontari": "Ciao! Ruotami pure con il dito! Qui puoi gestire schede volontari, patenti e scadenze corsi.",
-        "Mezzi e Attrezzature": "Ricorda di aggiornare i chilometri a fine servizio e di segnalare subito eventuali guasti!",
+        "Mezzi e Attrezzature": "Ricorda di aggiornare sempre i chilometri a fine servizio e di segnalare subito eventuali guasti!",
         "Missioni": "Qui trovi lo storico degli interventi. Usa il filtro per controllare le missioni ancora 'Da fare'.",
         "Calendario Eventi": "Controlla gli appuntamenti sul calendario e clicca su '✅ Ci sono' per confermare la tua presenza!",
         "Grafici e Report": "Benvenuto nell'area Report! Filtra per mese e scarica il foglio presenze in Excel."
@@ -84,21 +84,20 @@ def mostra_mascotte_assistente(sezione, ruolo_utente):
         border: 1px solid #cbd5e1; border-left: 5px solid #facc15;
         box-shadow: 0 2px 6px rgba(0,0,0,0.05);
       }}
-      #canvas3d {{
+      canvas {{
         width: 95px; height: 95px; flex-shrink: 0;
         border-radius: 10px; background: radial-gradient(circle, #eff6ff 0%, #dbeafe 100%);
-        cursor: grab; touch-action: none;
+        cursor: grab; touch-action: none; border: 1px solid #bfdbfe;
       }}
-      #canvas3d:active {{ cursor: grabbing; }}
+      canvas:active {{ cursor: grabbing; }}
       .titolo {{ font-weight: bold; color: #1e3a8a; font-size: 0.95rem; margin-bottom: 4px; }}
       .testo {{ color: #334155; font-size: 0.9rem; line-height: 1.35; }}
       .hint {{ font-size: 0.72rem; color: #64748b; margin-top: 4px; }}
     </style>
-    <script src="https://cloudflare.com"></script>
     </head>
     <body>
       <div class="card">
-        <div id="canvas3d"></div>
+        <canvas id="c3d" width="190" height="190"></canvas>
         <div>
           <div class="titolo">{titolo_guida}</div>
           <div class="testo">{messaggio}</div>
@@ -107,103 +106,57 @@ def mostra_mascotte_assistente(sezione, ruolo_utente):
       </div>
 
       <script>
-        const container = document.getElementById('canvas3d');
-        const scene = new THREE.Scene();
-        const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
-        camera.position.set(0, 0.4, 3.6);
-
-        const renderer = new THREE.WebGLRenderer({{ antialias: true, alpha: true }});
-        renderer.setSize(95, 95);
-        renderer.setPixelRatio(window.devicePixelRatio);
-        container.appendChild(renderer.domElement);
-
-        // Luci 3D
-        const ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
-        scene.add(ambientLight);
-        const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
-        dirLight.position.set(3, 5, 4);
-        scene.add(dirLight);
-
-        // Gruppo Personaggio 3D
-        const robot = new THREE.Group();
-        scene.add(robot);
-
-        const matGiallo = new THREE.MeshStandardMaterial({{ color: 0xfacc15, roughness: 0.35 }});
-        const matBlu = new THREE.MeshStandardMaterial({{ color: 0x1e3a8a, roughness: 0.4 }});
-        const matPelle = new THREE.MeshStandardMaterial({{ color: 0xfed7aa, roughness: 0.5 }});
-        const matScuro = new THREE.MeshStandardMaterial({{ color: 0x0f172a, roughness: 0.3 }});
-        const matRosso = new THREE.MeshStandardMaterial({{ color: 0xdc2626, roughness: 0.4 }});
-        const matBianco = new THREE.MeshStandardMaterial({{ color: 0xffffff, roughness: 0.6 }});
-
-        // Busto (Divisa Gialla PC)
-        const busto = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 0.9, 24), matGiallo);
-        busto.position.y = -0.55;
-        robot.add(busto);
-
-        // Bande rifrangenti Blu sul busto
-        const banda1 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.88, 0.96), matBlu);
-        banda1.position.set(-0.22, -0.55, 0);
-        robot.add(banda1);
-        const banda2 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.88, 0.96), matBlu);
-        banda2.position.set(0.22, -0.55, 0);
-        robot.add(banda2);
-
-        // Braccia
-        const braccioSx = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.7, 16), matGiallo);
-        braccioSx.position.set(-0.65, -0.45, 0);
-        braccioSx.rotation.z = 0.35;
-        robot.add(braccioSx);
-
-        const braccioDx = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.7, 16), matGiallo);
-        braccioDx.position.set(0.65, -0.35, 0.15);
-        braccioDx.rotation.z = -0.85;
-        braccioDx.rotation.x = -0.4;
-        robot.add(braccioDx);
-
-        // Testa 3D
-        const testa = new THREE.Mesh(new THREE.SphereGeometry(0.48, 32, 32), matPelle);
-        testa.position.y = 0.35;
-        robot.add(testa);
-
-        // Occhi
-        const occhioSx = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 16), matScuro);
-        occhioSx.position.set(-0.17, 0.4, 0.43);
-        robot.add(occhioSx);
-        const occhioDx = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 16), matScuro);
-        occhioDx.position.set(0.17, 0.4, 0.43);
-        robot.add(occhioDx);
-
-        // Copricapo 3D (Cappellino Natale o Caschetto PC)
+        const canvas = document.getElementById('c3d');
+        const ctx = canvas.getContext('2d');
         const isNatale = {natale_js};
-        if (isNatale) {{
-          const bordo = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.08, 12, 24), matBianco);
-          bordo.rotation.x = Math.PI / 2;
-          bordo.position.y = 0.68;
-          robot.add(bordo);
-
-          const cono = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.85, 24), matRosso);
-          cono.position.set(0.08, 1.05, -0.05);
-          cono.rotation.z = -0.22;
-          robot.add(cono);
-
-          const pompon = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 16), matBianco);
-          pompon.position.set(0.26, 1.44, -0.08);
-          robot.add(pompon);
-        }} else {{
-          const casco = new THREE.Mesh(new THREE.SphereGeometry(0.51, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), matBlu);
-          casco.position.y = 0.42;
-          robot.add(casco);
-          const visiera = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.06, 24), matGiallo);
-          visiera.position.y = 0.43;
-          robot.add(visiera);
-        }}
-
-        // Interazione Touch / Mouse per ruotarlo
+        let rotY = 0.3;
         let isDragging = false;
         let prevX = 0;
         let autoRotate = true;
 
-        container.addEventListener('pointerdown', (e) => {{
+        // Sfere 3D che compongono il personaggio (x, y, z, raggio, colore)
+        function getParti(t) {{
+          const wave = Math.sin(t * 4) * 8;
+          const parti = [
+            // Busto Giallo Protezione Civile
+            {{ x: 0, y: 34, z: 0, r: 30, col: '#facc15', bordo: '#ca8a04' }},
+            {{ x: 0, y: 14, z: 0, r: 26, col: '#facc15', bordo: '#ca8a04' }},
+            // Bande Blu su petto e schiena
+            {{ x: -13, y: 22, z: 18, r: 9, col: '#1e3a8a' }},
+            {{ x: 13, y: 22, z: 18, r: 9, col: '#1e3a8a' }},
+            {{ x: -13, y: 22, z: -18, r: 9, col: '#1e3a8a' }},
+            {{ x: 13, y: 22, z: -18, r: 9, col: '#1e3a8a' }},
+            // Braccio sinistro
+            {{ x: -34, y: 18, z: 0, r: 10, col: '#facc15', bordo: '#ca8a04' }},
+            {{ x: -38, y: 32, z: 4, r: 8, col: '#fed7aa' }},
+            // Braccio destro che saluta
+            {{ x: 34, y: 12, z: 4, r: 10, col: '#facc15', bordo: '#ca8a04' }},
+            {{ x: 42, y: -2 + wave, z: 10, r: 8, col: '#fed7aa' }},
+            // Testa 3D
+            {{ x: 0, y: -22, z: 0, r: 25, col: '#fed7aa', bordo: '#fdba74' }},
+            // Occhi e Sorriso (fronte z > 0)
+            {{ x: -9, y: -24, z: 22, r: 3.5, col: '#0f172a' }},
+            {{ x: 9, y: -24, z: 22, r: 3.5, col: '#0f172a' }},
+            {{ x: -4, y: -14, z: 23, r: 2.2, col: '#dc2626' }},
+            {{ x: 0, y: -13, z: 24, r: 2.2, col: '#dc2626' }},
+            {{ x: 4, y: -14, z: 23, r: 2.2, col: '#dc2626' }}
+          ];
+
+          if (isNatale) {{
+            // Cappellino di Babbo Natale 3D
+            parti.push({{ x: 0, y: -42, z: 0, r: 22, col: '#ffffff' }});
+            parti.push({{ x: 2, y: -54, z: -2, r: 16, col: '#dc2626' }});
+            parti.push({{ x: 8, y: -66, z: -5, r: 11, col: '#dc2626' }});
+            parti.push({{ x: 16, y: -72, z: -8, r: 7, col: '#ffffff' }});
+          }} else {{
+            // Caschetto Protettivo Blu e Giallo
+            parti.push({{ x: 0, y: -38, z: 0, r: 24, col: '#1e3a8a' }});
+            parti.push({{ x: 0, y: -33, z: 8, r: 22, col: '#facc15' }});
+          }}
+          return parti;
+        }}
+
+        canvas.addEventListener('pointerdown', (e) => {{
           isDragging = true;
           autoRotate = false;
           prevX = e.clientX;
@@ -214,24 +167,62 @@ def mostra_mascotte_assistente(sezione, ruolo_utente):
         }});
         window.addEventListener('pointermove', (e) => {{
           if (!isDragging) return;
-          const deltaX = e.clientX - prevX;
-          robot.rotation.y += deltaX * 0.025;
+          rotY += (e.clientX - prevX) * 0.03;
           prevX = e.clientX;
         }});
 
-        // Animazione fluida
-        let clock = new THREE.Clock();
-        function animate() {{
-          requestAnimationFrame(animate);
-          const t = clock.getElapsedTime();
-          robot.position.y = Math.sin(t * 2.5) * 0.05; // Leggero fluttuamento
-          braccioDx.rotation.z = -0.85 + Math.sin(t * 4) * 0.15; // Saluto con la mano
+        let start = performance.now();
+        function render(now) {{
+          const t = (now - start) / 1000;
           if (autoRotate) {{
-            robot.rotation.y = Math.sin(t * 0.9) * 0.45;
+            rotY = Math.sin(t * 1.1) * 0.65;
           }}
-          renderer.render(scene, camera);
+          const floatY = Math.sin(t * 2.5) * 4;
+
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+          // Ombra a terra
+          ctx.fillStyle = 'rgba(30, 58, 138, 0.12)';
+          ctx.beginPath();
+          ctx.ellipse(95, 168, 36 - floatY * 0.5, 9, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          const cos = Math.cos(rotY);
+          const sin = Math.sin(rotY);
+
+          // Calcola proiezione 3D e ordina dal più lontano al più vicino (Z-sorting)
+          const proiettate = getParti(t).map(p => {{
+            const rx = p.x * cos - p.z * sin;
+            const rz = p.x * sin + p.z * cos;
+            const scala = 240 / (240 - rz);
+            return {{
+              sx: 95 + rx * scala,
+              sy: 105 + (p.y + floatY) * scala,
+              sr: p.r * scala,
+              z: rz,
+              col: p.col
+            }};
+          }}).sort((a, b) => a.z - b.z);
+
+          // Disegna ogni sfera con sfumatura 3D
+          for (const s of proiettate) {{
+            const grad = ctx.createRadialGradient(
+              s.sx - s.sr * 0.3, s.sy - s.sr * 0.3, s.sr * 0.1,
+              s.sx, s.sy, s.sr
+            );
+            grad.addColorStop(0, '#ffffff');
+            grad.addColorStop(0.25, s.col);
+            grad.addColorStop(1, s.col);
+
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(s.sx, s.sy, Math.max(1, s.sr), 0, Math.PI * 2);
+            ctx.fill();
+          }}
+
+          requestAnimationFrame(render);
         }}
-        animate();
+        requestAnimationFrame(render);
       </script>
     </body>
     </html>

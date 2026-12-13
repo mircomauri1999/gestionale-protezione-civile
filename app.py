@@ -508,11 +508,14 @@ if scelta == "Anagrafica Volontari":
 
             file_csv = st.file_uploader("Carica il file CSV compilato", type=["csv"], key="upload_csv_vol")
             if file_csv is not None:
-try:
-    df_import = pd.read_csv(file_csv, sep=None, engine="python", dtype=str, encoding="utf-8-sig").fillna("")
-except UnicodeDecodeError:
-    file_csv.seek(0)
-    df_import = pd.read_csv(file_csv, sep=None, engine="python", dtype=str, encoding="latin-1").fillna("")
+                try:
+                    try:
+                        df_import = pd.read_csv(file_csv, sep=None, engine="python", dtype=str, encoding="utf-8-sig").fillna("")
+                    except UnicodeDecodeError:
+                        file_csv.seek(0)
+                        df_import = pd.read_csv(file_csv, sep=None, engine="python", dtype=str, encoding="latin-1").fillna("")
+                    st.write("Anteprima righe rilevate:", df_import[["nome", "cognome", "username", "ruolo"]].head())
+
 
                     st.write("Anteprima righe rilevate:", df_import[["nome", "cognome", "username", "ruolo"]].head())
 

@@ -3,7 +3,12 @@ from supabase import create_client, Client
 import pandas as pd
 from datetime import datetime, date
 
-st.set_page_config(page_title="Gestionale Protezione Civile", page_icon="🛡️", layout="wide")
+st.set_page_config(
+    page_title="Protezione Civile - Gestionale",
+    page_icon="🛡️",
+    layout="wide",
+    initial_sidebar_state="collapsed"
+)
 
 # Crea un client isolato per la sessione corrente (evita conflitti tra utenti diversi)
 if "supabase_client" not in st.session_state:
@@ -28,6 +33,29 @@ def calcola_stato_scadenza(data_str):
     elif giorni <= 30:
         return f"🟠 Tra {giorni} gg ({data_str})"
     return f"🟢 Valida ({data_str})"
+
+def banner_feste_e_auguri():
+    oggi = date.today()
+    # Periodo Natalizio (8 Dicembre - 6 Gennaio)
+    if (oggi.month == 12 and oggi.day >= 8) or (oggi.month == 1 and oggi.day <= 6):
+        st.markdown(
+            """
+            <div style="background: linear-gradient(90deg, #991b1b, #b91c1c); color: white; padding: 12px 18px; border-radius: 10px; margin-bottom: 16px; border: 2px solid #facc15; text-align: center;">
+                <span style="font-size: 1.15rem; font-weight: bold;">🎄 Buone Feste e Buon Anno a tutti i Volontari della Protezione Civile! ✨</span><br>
+                <span style="font-size: 0.9rem; color: #fef08a;">Grazie per il vostro impegno e la vostra disponibilità anche durante le festività.</span>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+        # Mostra l'effetto neve una sola volta per sessione
+        if "neve_mostrata" not in st.session_state:
+            st.snow()
+            st.session_state.neve_mostrata = True
+    # Capodanno / Epifania o altre ricorrenze
+    elif oggi.month == 4 and oggi.day in:
+        st.info("🇮🇹 **Buon 25 Aprile** a tutto il gruppo!")
+    elif oggi.month == 6 and oggi.day == 2:
+        st.info("🇮🇹 **Buona Festa della Repubblica** a tutti i volontari!")
 
 # --- SCHERMATA DI LOGIN ---
 if st.session_state.user is None:
@@ -71,17 +99,99 @@ ruolo = profilo.get("ruolo", "volontario")
 is_admin = ruolo == "admin"
 is_caposquadra = ruolo in ["admin", "caposquadra"]
 
+# Stile grafico personalizzato (Colori Protezione Civile + chiusura automatica menu su mobile)
+st.markdown(
+    """
+    <style>
+    /* Barra superiore blu istituzionale con bordo giallo */
+    header[data-testid="stHeader"] {
+        background-color: #1e3a8a;
+        border-bottom: 3px solid #facc15;
+    }
+    /* Pulsanti primari blu */
+    div.stButton > button[kind="primary"] {
+        background-color: #1d4ed8;
+        border: none;
+    }
+    /* Stile menu laterale */
+    section[data-testid="stSidebar"] {
+        background-color: #0f172a;
+        color: white;
+    }
+    section[data-testid="stSidebar"] * {
+        color: #f8fafc !important;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True
+)
+
+# Mostra il banner degli auguri delle feste nella pagina principale
+banner_feste_e_auguri()
+
+# Menu Laterale con chiusura automatica alla selezione
 with st.sidebar:
-    st.title("🛡️ Gestionale PC")
+    st.markdown(
+        """
+        <div style="text-align:center; padding: 10px; background:#1e3a8a; border-radius:10px; border: 2px solid #facc15; margin-bottom:15px;">
+            <div style="font-size:2rem;">🛡️</div>
+            <div style="font-weight:bold; font-size:1.1rem; color:#facc15 !important;">PROTEZIONE CIVILE</div>
+            <div style="font-size:0.8rem; color:#cbd5e1 !important;">Gestionale Operativo</div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
     nome_completo_sidebar = f"{profilo.get('nome', '')} {profilo.get('cognome', '')}".strip()
-    st.info(f"**{nome_completo_sidebar}**\n\nLivello: `{ruolo.upper()}`")
-    
+    st.markdown(
+        f"""
+        <div style="background:#1e293b; padding:10px; border-radius:8px; border-left: 4px solid #facc15; margin-bottom:15px;">
+            <div style="font-weight:bold; font-size:0.95rem;">{nome_completo_sidebar}</div>
+            <div style="font-size:0.8rem; color:#94a3b8 !important;">Livello: <strong style="color:#facc15 !important;">{ruolo.upper()}</strong></div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
     voci_menu = ["Anagrafica Volontari", "Mezzi e Attrezzature", "Missioni", "Calendario Eventi"]
     if is_admin:
         voci_menu.append("Grafici e Report")
-        
-    scelta = st.radio("Navigazione", voci_menu)
+
+    scelta = st.radio("Navigazione", voci_menu, key="menu_nav_radio")
+
+    # Chiude automaticamente il menu laterale su smartphone dopo aver cliccato una voce
+    if "ultima_scelta" not in st.session_state:
+        st.session_state.ultima_scelta = scelta
+    elif st.session_state.ultima_scelta != scelta:
+        st.session_state.ultima_scelta = scelta
+        st.components.v1.html(
+            """
+            <script>
+            const closeBtn = window.parent.document.querySelector('button[kind="header"], [data-testid="stSidebarCollapseButton"] button');
+            if (closeBtn) { closeBtn.click(); }
+            </script>
+            """,
+            height=0
+        )
+
     st.divider()
+
+    with st.expander("🔑 Cambia Password"):
+        with st.form("form_cambio_pwd", clear_on_submit=True):
+            nuova_pwd = st.text_input("Nuova Password (min. 6 car.)", type="password")
+            conf_pwd = st.text_input("Conferma Password", type="password")
+            if st.form_submit_button("Aggiorna", use_container_width=True):
+                if len(nuova_pwd) < 6:
+                    st.warning("Minimo 6 caratteri.")
+                elif nuova_pwd != conf_pwd:
+                    st.error("Le password non coincidono.")
+                else:
+                    try:
+                        supabase.auth.update_user({"password": nuova_pwd})
+                        st.success("Password aggiornata!")
+                    except Exception as e:
+                        st.error(f"Errore: {e}")
+
     if st.button("Esci (Logout)", use_container_width=True):
         supabase.auth.sign_out()
         st.session_state.user = None

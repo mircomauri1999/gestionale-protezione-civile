@@ -61,7 +61,6 @@ def mostra_mascotte_assistente(sezione, ruolo_utente):
     oggi = date.today()
     is_natale = (oggi.month == 12 and oggi.day >= 8) or (oggi.month == 1 and oggi.day <= 6)
 
-    # Messaggi contestuali per aiutare i volontari
     consigli = {
         "Anagrafica Volontari": "Ciao! Qui puoi consultare l'elenco volontari e controllare le scadenze dei corsi e delle patenti.",
         "Mezzi e Attrezzature": "Ricorda di aggiornare sempre i chilometri a fine servizio e di segnalare subito eventuali guasti!",
@@ -71,52 +70,14 @@ def mostra_mascotte_assistente(sezione, ruolo_utente):
     }
     messaggio = consigli.get(sezione, "Pronto per il servizio! Seleziona una voce dal menu in alto a sinistra.")
 
-    # Cappellino natalizio opzionale durante le feste
-    cappello_svg = """
-        <path d="M35 28 C35 10, 65 10, 68 28 Z" fill="#dc2626"/>
-        <circle cx="68" cy="24" r="5" fill="#ffffff"/>
-        <rect x="32" y="25" width="36" height="6" rx="3" fill="#ffffff"/>
-    """ if is_natale else """
-        <path d="M33 28 C33 14, 67 14, 67 28 Z" fill="#1e3a8a"/>
-        <rect x="30" y="26" width="40" height="4" rx="2" fill="#facc15"/>
-    """
+    cappello = '<path d="M35 28 C35 10, 65 10, 68 28 Z" fill="#dc2626"/><circle cx="68" cy="24" r="5" fill="#ffffff"/><rect x="32" y="25" width="36" height="6" rx="3" fill="#ffffff"/>' if is_natale else '<path d="M33 28 C33 14, 67 14, 67 28 Z" fill="#1e3a8a"/><rect x="30" y="26" width="40" height="4" rx="2" fill="#facc15"/>'
 
-    svg_mascotte = f"""
-    <svg width="76" height="76" viewBox="0 0 100 100" xmlns="http://w3.org">
-        <!-- Sfondo cerchio -->
-        <circle cx="50" cy="50" r="46" fill="#dbeafe" stroke="#1e3a8a" stroke-width="3"/>
-        <!-- Divisa Gialla Protezione Civile -->
-        <path d="M24 88 C24 66, 76 66, 76 88 Z" fill="#facc15" stroke="#1e3a8a" stroke-width="2.5"/>
-        <!-- Bande rifrangenti blu -->
-        <rect x="36" y="72" width="6" height="16" fill="#1e3a8a"/>
-        <rect x="58" y="72" width="6" height="16" fill="#1e3a8a"/>
-        <!-- Viso -->
-        <circle cx="50" cy="43" r="18" fill="#fed7aa" stroke="#1e3a8a" stroke-width="2"/>
-        <!-- Occhi e Sorriso -->
-        <circle cx="44" cy="41" r="2.3" fill="#0f172a"/>
-        <circle cx="56" cy="41" r="2.3" fill="#0f172a"/>
-        <path d="M44 49 Q50 55 56 49" stroke="#0f172a" stroke-width="2.2" fill="none" stroke-linecap="round"/>
-        <!-- Copricapo (Caschetto PC o Cappello Natale) -->
-        {cappello_svg}
-    </svg>
-    """
+    svg_code = f'<svg width="76" height="76" viewBox="0 0 100 100" xmlns="http://w3.org"><circle cx="50" cy="50" r="46" fill="#dbeafe" stroke="#1e3a8a" stroke-width="3"/><path d="M24 88 C24 66, 76 66, 76 88 Z" fill="#facc15" stroke="#1e3a8a" stroke-width="2.5"/><rect x="36" y="72" width="6" height="16" fill="#1e3a8a"/><rect x="58" y="72" width="6" height="16" fill="#1e3a8a"/><circle cx="50" cy="43" r="18" fill="#fed7aa" stroke="#1e3a8a" stroke-width="2"/><circle cx="44" cy="41" r="2.3" fill="#0f172a"/><circle cx="56" cy="41" r="2.3" fill="#0f172a"/><path d="M44 49 Q50 55 56 49" stroke="#0f172a" stroke-width="2.2" fill="none" stroke-linecap="round"/>{cappello}</svg>'
 
-    st.markdown(
-        f"""
-        <div style="display:flex; align-items:center; gap:15px; background:white; padding:12px 16px; border-radius:12px; border:1px solid #cbd5e1; border-left:5px solid #facc15; margin-bottom:18px; box-shadow: 0 2px 6px rgba(0,0,0,0.04);">
-            <div style="flex-shrink:0;">{svg_mascotte}</div>
-            <div>
-                <div style="font-weight:bold; color:#1e3a8a; font-size:0.95rem; margin-bottom:3px;">
-                    🤖 Guida Operativa PC {'🎅' if is_natale else ''}
-                </div>
-                <div style="color:#334155; font-size:0.9rem; line-height:1.35;">
-                    {messaggio}
-                </div>
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
+    titolo_guida = "🤖 Guida Operativa PC 🎅" if is_natale else "🤖 Guida Operativa PC"
+    html_box = f'<div style="display:flex; align-items:center; gap:15px; background:white; padding:12px 16px; border-radius:12px; border:1px solid #cbd5e1; border-left:5px solid #facc15; margin-bottom:18px; box-shadow: 0 2px 6px rgba(0,0,0,0.04);"><div style="flex-shrink:0;">{svg_code}</div><div><div style="font-weight:bold; color:#1e3a8a; font-size:0.95rem; margin-bottom:3px;">{titolo_guida}</div><div style="color:#334155; font-size:0.9rem; line-height:1.35;">{messaggio}</div></div></div>'
+
+    st.markdown(html_box, unsafe_allow_html=True)
 
 
 # --- SCHERMATA DI LOGIN ---

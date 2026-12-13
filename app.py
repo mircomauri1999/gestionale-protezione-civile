@@ -1244,7 +1244,66 @@ elif scelta == "Calendario Eventi":
 
     eventi_cal = supabase.table("missioni_eventi").select("*").eq("gruppo", mio_gruppo).order("data_inizio", desc=False).execute().data
 
-    mesi_italiano = [
+        mesi_italiano = [
+        "Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno",
+        "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"
+    ]
+
+    # Inizializza mese e anno nella sessione se non presenti
+    if "cal_mese" not in st.session_state:
+        st.session_state.cal_mese = date.today().month
+    if "cal_anno" not in st.session_state:
+        st.session_state.cal_anno = date.today().year
+
+    # Barra combinata: Freccia Indietro | Menu Mese | Menu Anno | Freccia Avanti | Oggi
+    nav1, nav2, nav3, nav4, nav5 = st.columns([0.8, 2.2, 1.3, 0.8, 1])
+
+    if nav1.button("◀", help="Mese precedente", use_container_width=True):
+        if st.session_state.cal_mese == 1:
+            st.session_state.cal_mese = 12
+            st.session_state.cal_anno -= 1
+        else:
+            st.session_state.cal_mese -= 1
+        st.rerun()
+
+    mese_sel = nav2.selectbox(
+        "Mese",
+        mesi_italiano,
+        index=st.session_state.cal_mese - 1,
+        label_visibility="collapsed"
+    )
+    if mesi_italiano.index(mese_sel) + 1 != st.session_state.cal_mese:
+        st.session_state.cal_mese = mesi_italiano.index(mese_sel) + 1
+        st.rerun()
+
+    anno_sel = nav3.number_input(
+        "Anno",
+        min_value=2024,
+        max_value=2035,
+        value=st.session_state.cal_anno,
+        step=1,
+        label_visibility="collapsed"
+    )
+    if anno_sel != st.session_state.cal_anno:
+        st.session_state.cal_anno = anno_sel
+        st.rerun()
+
+    if nav4.button("▶", help="Mese successivo", use_container_width=True):
+        if st.session_state.cal_mese == 12:
+            st.session_state.cal_mese = 1
+            st.session_state.cal_anno += 1
+        else:
+            st.session_state.cal_mese += 1
+        st.rerun()
+
+    if nav5.button("Oggi", use_container_width=True):
+        st.session_state.cal_mese = date.today().month
+        st.session_state.cal_anno = date.today().year
+        st.rerun()
+
+    mese_cal_num = st.session_state.cal_mese
+    anno_cal_num = st.session_state.cal_anno
+    mese_cal_nome = mesi_italiano[mese_cal_num - 1]
 
     st.subheader(f"🗓️ {mese_cal_nome} {anno_cal_num}")
     st.caption("Legenda: 🔴 Emergenza | 🟡 Missione Programmata | 🔵 Evento / Esercitazione / Riunione")

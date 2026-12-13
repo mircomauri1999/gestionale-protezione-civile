@@ -199,7 +199,7 @@ with st.sidebar:
         unsafe_allow_html=True
     )
 
-    voci_menu = ["Anagrafica Volontari", "Mezzi e Attrezzature", "Missioni", "Calendario Eventi"]
+    voci_menu = ["Anagrafica Volontari", "Mezzi e Attrezzature", "Anagrafica Locali", "Missioni", "Calendario Eventi"]
     if puo_report:
         voci_menu.append("Grafici e Report")
 
@@ -979,6 +979,157 @@ elif scelta == "Mezzi e Attrezzature":
                         st.rerun()
     else:
         st.info("Nessun mezzo o attrezzatura registrato per questo gruppo.")
+
+# ==========================================
+# 2B. ANAGRAFICA LOCALI E MAGAZZINI
+# ==========================================
+elif scelta == "Anagrafica Locali":
+    st.header(f"🏢 Anagrafica Locali e Magazzini — {mio_gruppo}")
+
+    locali_data = supabase.table("locali_sedi").select("*").eq("gruppo", mio_gruppo).order("nome_locale").execute().data
+
+    # --- CREAZIONE E MODIFICA LOCALE (Superadmin, Admin, Coordinatore) ---
+    if puo_mezzi_edit:
+        col_l1, col_l2 = st.columns(2)
+        with col_l1:
+            with st.expander("➕ Aggiungi Nuovo Locale / Magazzino", expanded=False):
+                with st.form("nuovo_locale_form", clear_on_submit=True):
+                    lc1, lc2 = st.columns([2, 1])
+                    nome_loc = lc1.text_input("Nome Locale * (es. Sede Centrale, Magazzino Via Roma)")
+                    tipo_loc = lc2.selectbox("Tipologia", ["Sede Operativa", "Magazzino", "Autorimessa", "COC / Sala Radio", "Altro"])
+
+                    ind_loc = st.text_input("Indirizzo / Ubicazione")
+                    inv_loc = st.text_area("Cosa c'è al suo interno (Inventario / Scaffali / Materiale)")
+                    
+                    lc3, lc4 = st.columns(2)
+                    pul_loc = lc3.date_input("Data Ultima Pulizia", value=date.today())
+                    note_loc = lc4.text_input("Note accessi / Chiavi / Allarme")
+
+                    if st.form_submit_button("Salva Locale", type="primary"):
+                        if nome_loc:
+                            supabase.table("locali_sedi").insert({
+                                "gruppo": mio_gruppo,
+                                "nome_locale": nome_loc.strip(),
+                                "tipologia": tipo_loc,
+                                "indirizzo": ind_loc.strip(),
+                                "contenuto_inventario": inv_loc.strip(),
+                                "ultima_pulizia": str(pul_loc) if pul_loc else None,
+                                "note": note_loc.strip()
+                            }).execute()
+                            st.success(f"Locale '{nome_loc}' salvato!")
+                            st.rerun()
+                        else:
+                            st.warning("Inserisci almeno il nome del locale.")
+
+        if locali_data:
+            with col_l2:
+                with st.expander("✏️ Modifica Locale o Inventario", expanded=False):
+                    opz_loc = {f"{l['nome_locale']} ({l.get('tipologia') or 'Locale'})": l for l in locali_data}
+                    sel_loc_nome = st.selectbox("Scegli locale da modificare:", list(opz_loc.keys()))
+                    l_edit = opz_loc[sel_loc_nome]
+
+                    with st.form("modifica_locale_form"):
+                        elc1, elc2 = st.columns([2, 1])
+                        e_nome_l = elc1.text_input("Nome Locale", value=l_edit.get("nome_locale") or "")
+                        tipi_l = ["Sede Operativa", "Magazzino", "Autorimessa", "COC / Sala Radio", "Altro"]
+                        idx_tl = tipi_l.index(l_edit.get("tipologia")) if l_edit.get("tipologia") in tipi_l else 0
+                        e_tipo_l = elc2.selectbox("Tipologia", tipi_l, index=idx_tl)
+
+                        e_ind_l = st.text_input("Indirizzo / Ubicazione", value=l_edit.get("indirizzo") or "")
+                        e_inv_l = st.text_area("Contenuto / Inventario interno", value=l_edit.get("contenuto_inventario") or "")
+
+                        elc3, elc4 = st.columns(2)
+                        val_pul = datetime.strptime(l_edit["ultima_pulizia"], "%Y-%m-%d").date() if l_edit.get("ultima_pulizia") else date.today()
+                        e_pul_l = elc3.date_input("Data Ultima Pulizia", value=val_pul)
+                        e_note_l = elc4.text_input("Note / Chiavi / Allarme", value=l_edit.get("note") or "")
+
+                        if st.form_submit_button("Salva Modifiche", type="primary"):
+                            supabase.table("locali_sedi").update({
+                                "nome_locale": e_nome_l.strip(),
+                                "tipologia": e_tipo_l,
+                                "indirizzo": e_ind_l.strip(),
+                                "contenuto_inventario": e_inv_l.strip(),
+                                "ultima_pulizia": str(e_pul_l) if e_pul_l else None,
+                                "note": e_note_l.strip()
+                            }).eq("id", l_edit["id"]).execute()
+                            st.success("Locale aggiornato!")
+                            st.rerun()
+
+                    if is_admin:
+                        st.divider()
+                        if st.button("🗑️ Elimina questo Locale", key="del_loc_btn"):
+                            supabase.table("locali_sedi").delete().eq("id", l_edit["id"]).execute()
+                            st.success("Locale eliminato.")
+                            st.rerun()
+
+    # --- ELENCO SCHEDE LOCALI, PULIZIE E SEGNALAZIONI ---
+    if locali_data:
+        for loc in locali_data:
+            with st.container(border=True):
+                c_l_sx, c_l_dx = st.columns([3.5, 1.5])
+
+                with c_l_sx:
+                    st.markdown(f"### 🏠 {loc['nome_locale']} (`{loc.get('tipologia') or 'Locale'}`)")
+                    st.write(f"📍 **Indirizzo:** {loc.get('indirizzo') or 'Non specificato'}")
+                      if loc.get("indirizzo"):
+                        import urllib.parse
+                        ind_url = urllib.parse.quote(loc["indirizzo"])
+                        st.link_button("🗺️ Avvia Navigatore (Google Maps)", f"https://google.com{ind_url}")
+                  
+                    if loc.get("note"):
+                        st.caption(f"🔑 Note / Accesso: {loc['note']}")
+
+                    st.markdown("**📦 Materiale e Contenuto Interno:**")
+                    if loc.get("contenuto_inventario"):
+                        st.info(loc["contenuto_inventario"])
+                    else:
+                        st.write("*Nessun inventario inserito.*")
+
+                    # Eventuali segnalazioni aperte sul locale
+                    if loc.get("segnalazioni_aperte"):
+                        st.error(f"⚠️ **Segnalazione attiva:** {loc['segnalazioni_aperte']}")
+
+                with c_l_dx:
+                    # Stato pulizia
+                    ult_p = loc.get("ultima_pulizia")
+                    if ult_p:
+                        gg_pul = (date.today() - datetime.strptime(ult_p, "%Y-%m-%d").date()).days
+                        colore_p = "🔴" if gg_pul > 30 else ("🟠" if gg_pul > 15 else "🟢")
+                        st.markdown(f"**🧹 Ultima pulizia:**\n\n{colore_p} {ult_p} *({gg_pul} gg fa)*")
+                    else:
+                        st.markdown("**🧹 Ultima pulizia:**\n\n⚪ Mai registrata")
+
+                    # Pulsante rapido accessibile a tutti i volontari
+                    if st.button("🧹 Segna Pulito Oggi", key=f"pul_{loc['id']}", use_container_width=True):
+                        supabase.table("locali_sedi").update({"ultima_pulizia": str(date.today())}).eq("id", loc["id"]).execute()
+                        st.success("Pulizia registrata!")
+                        st.rerun()
+
+                    # Risolvi segnalazione (solo Admin / Coordinatore / Caposquadra)
+                    if loc.get("segnalazioni_aperte") and is_caposquadra:
+                        if st.button("✅ Chiudi Segnalazione", key=f"ris_loc_{loc['id']}", use_container_width=True):
+                            supabase.table("locali_sedi").update({"segnalazioni_aperte": None}).eq("id", loc["id"]).execute()
+                            st.rerun()
+
+        st.divider()
+        # Modulo segnalazione problema su un locale (accessibile a tutti i volontari)
+        st.subheader("⚠️ Segnala un Problema su un Locale / Magazzino")
+        opz_segn_loc = {l["nome_locale"]: l for l in locali_data}
+        with st.form("form_segnalazione_locale", clear_on_submit=True):
+            sl1, sl2 = st.columns([1.5, 3])
+            loc_segn_nome = sl1.selectbox("Seleziona Locale:", list(opz_segn_loc.keys()))
+            testo_segn = sl2.text_input("Cosa c'è da segnalare? * (es. Serratura bloccata, materiale in esaurimento, infiltrazione)")
+            if st.form_submit_button("Invia Segnalazione", type="primary"):
+                if testo_segn:
+                    loc_obj = opz_segn_loc[loc_segn_nome]
+                    vecchia_segn = loc_obj.get("segnalazioni_aperte")
+                    nuova_segn = f"{vecchia_segn} | {testo_segn.strip()}" if vecchia_segn else testo_segn.strip()
+                    supabase.table("locali_sedi").update({"segnalazioni_aperte": nuova_segn}).eq("id", loc_obj["id"]).execute()
+                    st.warning("Segnalazione registrata!")
+                    st.rerun()
+    else:
+        st.info(f"Nessun locale o magazzino registrato per il gruppo {mio_gruppo}.")
+
 # ==========================================
 # 3. MISSIONI OPERATIVE
 # ==========================================
